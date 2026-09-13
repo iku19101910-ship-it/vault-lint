@@ -1,0 +1,6 @@
+{"schema": 1, "vault": "x", "date": "2026-09-13", "counts": {"uncited": 3, "cited": 1},
+ "findings": [
+  {"kind": "uncited", "note_rel": "20_summaries/a.md", "line_no": 8, "text": "文A。", "detail": "", "score": null, "citations": []},
+  {"kind": "cited", "note_rel": "20_summaries/a.md", "line_no": 7, "text": "文B。", "detail": "10_sources/s.md#p1", "score": null,
+   "citations": [{"source_rel": "10_sources/s.md", "paragraph": 1, "raw": "[[10_sources/s#p1]]"}]}
+ ]}
