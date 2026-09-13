@@ -99,6 +99,26 @@ def test_approve_aborts_when_source_missing_and_writes_nothing(tmp_path: Path):
     assert load_proposal(tmp_path / "proposals", pid).status == "pending"
 
 
+def test_approve_rolls_back_already_written_pages_when_a_later_write_fails(tmp_path: Path, monkeypatch):
+    vault, pid = _setup(tmp_path)
+    original_calls = Vault.write_note
+    calls = {"n": 0}
+
+    def flaky_write_note(self, rel, text):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise PermissionError("書き込み失敗（模擬）")
+        return original_calls(self, rel, text)
+
+    monkeypatch.setattr(Vault, "write_note", flaky_write_note)
+    with pytest.raises(PermissionError):
+        approve(vault, tmp_path / "proposals", pid, tmp_path / "state.json", tmp_path / "decisions.jsonl", date="2026-09-14")
+    assert not (vault / "20_summaries" / "機械学習.md").exists()
+    concept_text = (vault / "40_concepts" / "教師あり学習.md").read_text(encoding="utf-8")
+    assert "正解ラベルを使う。" not in concept_text
+    assert load_proposal(tmp_path / "proposals", pid).status == "pending"
+
+
 def test_approve_twice_is_rejected(tmp_path: Path):
     vault, pid = _setup(tmp_path)
     approve(vault, tmp_path / "proposals", pid, tmp_path / "state.json", tmp_path / "decisions.jsonl", date="2026-09-14")

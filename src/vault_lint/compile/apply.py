@@ -69,6 +69,34 @@ def _check_unchanged(vault: Vault, proposal: Proposal) -> None:
             raise ValueError(f"提案作成後にファイルが変わりました（新規予定のページが既に存在）: {page.target_rel}")
 
 
+def _write_pages(vault: Vault, proposal: Proposal, rendered: dict[str, str]) -> list[str]:
+    """proposal の各ページを vault に書き込む。途中で例外が起きた場合は、それまでに
+    書き込んだページを全て元に戻してから例外を再送出する（部分書き込みを残さない）。"""
+    written: list[str] = []
+    originals: dict[str, str | None] = {}
+    try:
+        for page in proposal.pages:
+            path = vault.root / page.target_rel
+            if page.is_append:
+                originals[page.target_rel] = path.read_text(encoding="utf-8-sig")
+                current = originals[page.target_rel]
+                vault.write_note(page.target_rel, current.rstrip("\n") + "\n" + rendered[page.target_rel])
+            else:
+                originals[page.target_rel] = None
+                vault.write_note(page.target_rel, rendered[page.target_rel])
+            written.append(page.target_rel)
+    except Exception:
+        for rel in written:
+            original = originals[rel]
+            if original is None:
+                (vault.root / rel).unlink(missing_ok=True)
+            else:
+                vault.write_note(rel, original)
+        vault.refresh()
+        raise
+    return written
+
+
 def approve(
     vault_root: Path, proposals_dir: Path, proposal_id: str, state_path: Path, decisions_path: Path,
     date: str | None = None,
@@ -80,14 +108,7 @@ def approve(
         raise ValueError(f"提案 {proposal_id} は pending ではありません（{proposal.status}）")
     _check_unchanged(vault, proposal)
     rendered = load_rendered(proposals_dir, proposal)
-    written: list[str] = []
-    for page in proposal.pages:
-        if page.is_append:
-            current = (vault.root / page.target_rel).read_text(encoding="utf-8-sig")
-            vault.write_note(page.target_rel, current.rstrip("\n") + "\n" + rendered[page.target_rel])
-        else:
-            vault.write_note(page.target_rel, rendered[page.target_rel])
-        written.append(page.target_rel)
+    written = _write_pages(vault, proposal, rendered)
     index_path = vault.root / INDEX_REL
     index_text = index_path.read_text(encoding="utf-8-sig") if index_path.is_file() else "# Index\n"
     for page in proposal.pages:
