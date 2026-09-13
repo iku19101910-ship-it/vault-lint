@@ -43,3 +43,27 @@ def test_empty_input(tmp_path: Path):
     with EmbedCache(tmp_path / "c.sqlite", FakeProvider()) as c:
         assert c.embed([]) == []
         assert c.misses == 0
+
+
+class _BatchTrackingProvider(FakeProvider):
+    def __init__(self, dim: int = 4) -> None:
+        super().__init__(dim=dim)
+        self.batch_sizes: list[int] = []
+
+    def embed(self, texts):
+        self.batch_sizes.append(len(texts))
+        return super().embed(texts)
+
+
+def test_embed_chunks_provider_calls_and_sql_lookups_at_100(tmp_path: Path):
+    provider = _BatchTrackingProvider()
+    texts = [f"text-{i}" for i in range(250)]
+    with EmbedCache(tmp_path / "c.sqlite", provider) as c:
+        vectors = c.embed(texts)
+        assert len(vectors) == 250
+        assert provider.batch_sizes == [100, 100, 50]
+        assert c.misses == 250
+        # 2回目は全件キャッシュヒットのため provider は呼ばれない
+        again = c.embed(texts)
+        assert again == vectors
+        assert provider.batch_sizes == [100, 100, 50]
