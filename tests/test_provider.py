@@ -28,3 +28,11 @@ def test_gemini_without_key_raises_config_error(monkeypatch):
 def test_unknown_provider_name():
     with pytest.raises(ConfigError):
         get_provider("nope")
+
+
+def test_gemini_missing_dependency_raises_config_error(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "dummy-key")
+    monkeypatch.setitem(__import__("sys").modules, "google", None)
+    monkeypatch.setitem(__import__("sys").modules, "google.genai", None)
+    with pytest.raises(ConfigError, match="google-genai"):
+        get_provider("gemini")

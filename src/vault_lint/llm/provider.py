@@ -38,5 +38,10 @@ def get_provider(name: str) -> Provider:
         return FakeProvider()
     if name == "gemini":
         from vault_lint.llm.gemini import GeminiProvider
-        return GeminiProvider()
+        try:
+            return GeminiProvider()
+        except ImportError as e:
+            raise ConfigError(
+                "google-genai がインストールされていません（pip install 'vault-lint[gemini]'）"
+            ) from e
     raise ConfigError(f"未知の provider です: {name}（gemini / fake）")
