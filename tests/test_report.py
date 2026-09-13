@@ -56,3 +56,14 @@ def test_write_reports_refuses_missing_vault(tmp_path: Path):
     with pytest.raises(FileNotFoundError, match="vault"):
         Vault(missing)
     assert not missing.exists()
+
+
+def test_markdown_lists_unsupported_but_not_supported():
+    fs = [
+        LintFinding("supported", "20_summaries/a.md", 7, "良い文。", "embedding max=0.9"),
+        LintFinding("unsupported", "20_summaries/a.md", 8, "悪い文。", "llm: no — 段落にない"),
+        LintFinding("verify_error", "20_summaries/a.md", 9, "困る文。", "照合できませんでした: x"),
+    ]
+    md = render_markdown(build_result(fs, "2026-09-14"))
+    assert "悪い文。" in md and "困る文。" in md and "良い文。" not in md
+    assert "unsupported: 1" in md and "supported: 1" in md

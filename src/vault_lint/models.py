@@ -37,7 +37,8 @@ class Paragraph:
 
 @dataclass(frozen=True)
 class LintFinding:
-    kind: str  # uncited | broken_citation | cited | orphan | broken_link | ambiguous_link | duplicate | parse_error
+    kind: str  # uncited | broken_citation | cited | supported | unsupported | verify_error |
+    # orphan | broken_link | ambiguous_link | duplicate | parse_error
     note_rel: str
     line_no: int
     text: str

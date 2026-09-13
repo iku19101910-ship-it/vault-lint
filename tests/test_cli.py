@@ -74,3 +74,39 @@ def test_cli_exit_code_1_when_only_parse_error(tmp_path: Path):
     )
     code = main(["lint", "--vault", str(vault), "--reports", str(tmp_path / "reports"), "--date", "2026-09-14"])
     assert code == 1
+
+
+def test_lint_verify_llm_with_fake_provider(tmp_path: Path, capsys, monkeypatch):
+    from vault_lint import cli
+    from vault_lint.llm.provider import FakeProvider
+    vault = _copy_vault(tmp_path)
+    monkeypatch.setattr(cli, "get_provider", lambda name: FakeProvider(
+        responses=[{"verdict": "yes", "reason": ""}] * 10))
+    code = main(["lint", "--vault", str(vault), "--reports", str(tmp_path / "reports"), "--date", "2026-09-14",
+                 "--verify", "llm", "--provider", "fake"])
+    out = capsys.readouterr().out
+    assert "supported: 5" in out and "cited: 0" in out and "照合: method=llm" in out
+    data = json.loads((tmp_path / "reports" / "lint_2026-09-14.json").read_text(encoding="utf-8"))
+    assert data["verify"]["method"] == "llm" and data["verify"]["checked"] == 5
+    assert code == 1  # uncited が残っている
+
+
+def test_lint_verify_embedding_uses_cache_file(tmp_path: Path, monkeypatch):
+    from vault_lint import cli
+    from vault_lint.llm.provider import FakeProvider
+    vault = _copy_vault(tmp_path)
+    monkeypatch.setattr(cli, "get_provider", lambda name: FakeProvider(dim=4))
+    main(["lint", "--vault", str(vault), "--reports", str(tmp_path / "reports"), "--verify", "embedding",
+          "--provider", "fake", "--threshold", "0.5"])
+    assert (tmp_path / "reports" / "embed_cache.sqlite").exists()
+
+
+def test_lint_verify_requires_provider_config(tmp_path: Path, capsys, monkeypatch):
+    from vault_lint import cli as cli_module
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.setattr(cli_module, "_load_env", lambda env_file: None)  # 実物の .env を読み込ませない
+    vault = _copy_vault(tmp_path)
+    code = main(["lint", "--vault", str(vault), "--reports", str(tmp_path / "reports"), "--verify", "llm"])
+    assert code == 2 and "GEMINI_API_KEY" in capsys.readouterr().err

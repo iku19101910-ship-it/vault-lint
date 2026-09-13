@@ -73,7 +73,7 @@ vault-lint/
 - `provider.py`: `generate(prompt, schema) -> dict` と `embed(texts) -> list[vector]` の2つだけを公開
 - `gemini.py`: 上記の実装。APIキーは環境変数 `GEMINI_API_KEY` から読む。起動時に未設定なら明示的に失敗する
 - 構造化出力はJSONスキーマで受け、検証してから使う
-- 埋め込みはChromaにキャッシュし、同じ文を二度計算しない
+- 埋め込みは sqlite（`reports/embed_cache.sqlite`）にキャッシュし、同じ文を二度計算しない。Chroma は使わない（依存を増やさず決定的にするため）
 
 ### 4.3 compile
 
@@ -98,7 +98,7 @@ vault-lint/
 3. 照合は2段階
    - 埋め込み類似度: 文と段落のコサイン類似度。閾値は評価で決める
    - LLM判定: 「この文はこの段落で裏付けられるか」を yes / no / partial で返させる
-   - 方式は `--method embedding | llm | both` で切り替え可能。`both` は類似度が低いものだけLLMに回す（費用削減）
+   - 方式は `--verify embedding | llm | both` で切り替え可能。`both` は類似度が低いものだけLLMに回す（費用削減）
 4. 簡易検出: 孤立ページ（入リンク0）、切れたリンク、タイトルまたは別名が近い重複候補
 5. 出力
    - `90_system/lint_report.md`: 人が読む一覧（ページ別、文別、理由）
@@ -106,7 +106,7 @@ vault-lint/
 
 ### 4.5 eval
 
-1. `data/eval/sources/` に日本語Wikipedia機械学習分野の記事（100本前後）を置く。取得はWikipedia APIで行い、ライセンス（CC BY-SA）をREADMEに明記する
+1. 評価用vault（例: `data/eval/vault/`）の `10_sources/` に日本語Wikipedia機械学習分野の記事（100本前後）を置く。取得はWikipedia APIで行い、ライセンス（CC BY-SA）をREADMEに明記する
 2. compileで要約ページを生成する
 3. 生成文から数百文を抜き、`data/eval/labels.jsonl` に人手ラベル（supported / unsupported）を付ける
 4. 「わざと間違えた文」を作る: 出典印を別の段落に差し替える、数値や固有名詞を書き換える。これらは unsupported の正解になる

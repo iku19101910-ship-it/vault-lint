@@ -1522,7 +1522,7 @@ git commit -m "feat: CLI に eval fetch / candidates / perturb / run を追加"
 - [ ] **Step 1: 取得** `vault-lint eval fetch --category 機械学習 --limit 100 --out data/eval/vault`。`data/eval/vault/90_system/` に `index.md`（`# Index\n\n## Sources\n\nまだありません。\n\n## Concepts\n\nまだありません。\n\n## Entities\n\nまだありません。\n`）と `log.md`（`# Log\n`）を置く
 - [ ] **Step 2: 要約を作る** `vault-lint compile --vault data/eval/vault --proposals data/eval/proposals --state data/eval/state.json`（100 本で数十分。レート制限に当たったら `--only` で分けて回す）。生成された提案を `vault-lint proposals --proposals data/eval/proposals` で一覧し、内容を数件目視してから、全部 `approve`（`for` ループでよい）。approve 後に `vault-lint lint --vault data/eval/vault` で `uncited` と `broken_citation` が 0 であることを確認する
 - [ ] **Step 3: 候補と摂動** `vault-lint eval candidates --vault data/eval/vault --out data/eval/labels.jsonl` → `vault-lint eval perturb --vault data/eval/vault --labels data/eval/labels.jsonl --seed 1`。目標は original 300 文以上
-- [ ] **Step 4: 人手確認** original 行から 50 件を無作為に読み、根拠段落と照らして誤りがあれば `label` を `unsupported` に直し、見た行は `human_checked: true` にする。この件数と直した件数を README に書く
+- [ ] **Step 4: 人手確認** original 行から 50 件、perturbed 行から 50 件（合計100件）を無作為に読み、根拠段落と照らして誤りがあれば `label` を直し、見た行は `human_checked: true` にする。この件数と直した件数を README に書く
 - [ ] **Step 5: 実行** `vault-lint eval run --vault data/eval/vault --labels data/eval/labels.jsonl --methods embedding,llm,both --seed 1 --out reports`。表を README の「評価結果」に転記し、`data/eval/` をコミットする（`proposals/` と `state.json` はコミットしない。`.gitignore` に `data/eval/proposals/` と `data/eval/state.json` を足す）
 - [ ] **Step 6: Commit** `git add data/eval README.md .gitignore && git commit -m "data: Wikipedia 機械学習分野の評価データと評価結果を追加"`
 
