@@ -6,10 +6,13 @@ Obsidian Vault（`20_summaries` / `30_entities` / `40_concepts` のノート）�
 
 ## できること
 
-- ノート本文を文単位に分割し、各文を3分類する
+- ノート本文を文単位に分割し、各文を分類する
   - **uncited**: 出典印のない文
   - **broken_citation**: 出典印はあるが、指す段落が存在しない
-  - **cited**: 出典印があり、指す段落が存在する
+  - **cited**: 出典印があり、指す段落が存在する（`--verify none` のとき、または照合対象外のとき）
+  - **supported**: 出典印の段落で裏付けられると照合された文（`--verify embedding|llm|both` のとき）
+  - **unsupported**: 出典印の段落で裏付けられないと照合された文
+  - **verify_error**: 照合中にエラーが発生した文（レート制限・APIキー不正など。原因は `detail` に入るが、鍵の値などの秘匿情報は伏字にする）
 - 構造チェック
   - **broken_link**: `[[...]]` リンク先が見つからない
   - **ambiguous_link**: リンク先の候補が複数あり一意に決まらない（同じファイル名が複数フォルダにある場合など）
@@ -35,18 +38,28 @@ Gemini連携（compile等、将来の機能）を使う場合のみ追加でイ�
 
 ```bash
 vault-lint lint --vault <vaultのパス> [--reports DIR] [--date YYYY-MM-DD]
+                 [--verify none|embedding|llm|both] [--threshold 0.75]
+                 [--provider gemini|fake] [--env-file PATH]
 ```
 
 - `--vault`: 点検対象のvaultルート（必須）
 - `--reports`: JSON報告の出力先ディレクトリ（既定: `reports`）
 - `--date`: 報告日 `YYYY-MM-DD`（既定: 実行日。形式が不正だと即座に終了する）
+- `--verify`: 出典印がある文（`cited`）をさらに裏付け照合するかどうか（既定: `none` = 照合しない）
+  - `embedding`: 文と段落の埋め込みコサイン類似度が `--threshold` 以上なら `supported`
+  - `llm`: LLMに yes/no/partial で判定させる（`partial` は lint では `supported` 扱い）
+  - `both`: まず embedding で判定し、閾値未満のものだけLLMに回す（費用削減）
+- `--threshold`: embedding 方式の閾値（既定: `0.75`）
+- `--provider`: `--verify` が `none` 以外のときに使うプロバイダ。`gemini`（既定）または `fake`（テスト用）
+- `--env-file`: `.env` のパス（既定はカレントディレクトリの `.env`）。`--verify` を使うときだけ読み込む
+- 照合結果は `<reports>/embed_cache.sqlite`（embedding の埋め込みキャッシュ）と `<reports>/verdict_cache.sqlite`（LLM判定のキャッシュ。同じ文・段落・モデルの組み合わせは2回目以降API呼び出しを省略する）に保存される
 
 ### 終了コード
 
 | コード | 意味 |
 |---|---|
-| 0 | 問題なし（uncited / broken_citation / broken_link / ambiguous_link / parse_error がいずれも0件） |
-| 1 | 上記のいずれかが1件以上ある（orphan / duplicate / cited だけでは失敗しない） |
+| 0 | 問題なし（uncited / unsupported / broken_citation / broken_link / ambiguous_link / verify_error / parse_error がいずれも0件） |
+| 1 | 上記のいずれかが1件以上ある（orphan / duplicate / cited / supported だけでは失敗しない） |
 | 2 | vaultが見つからない、引数が不正など、実行自体に失敗した |
 
 ## 出典印の形式
@@ -104,7 +117,7 @@ vault-lint lint --vault <vaultのパス> [--reports DIR] [--date YYYY-MM-DD]
 - `40_concepts/Supervised Learning.md` supervisedlearning　40_concepts/教師あり学習.md
 ```
 
-`reports/lint_<日付>.json` には同じ結果が `{"schema": 1, "vault": "...", "date": "...", "counts": {...}, "findings": [...]}` の形で入る。`findings` の各要素には `kind` / `note_rel` / `line_no` / `text` / `detail` / `citations` を含む。
+`reports/lint_<日付>.json` には同じ結果が `{"schema": 1, "vault": "...", "date": "...", "counts": {...}, "findings": [...], "verify": {...}}` の形で入る。`findings` の各要素には `kind` / `note_rel` / `line_no` / `text` / `detail` / `citations` に加え、照合を行った場合は `score`（embedding のコサイン類似度。LLMのみで判定した場合は `null`）を含む。`verify` には `{"method": ..., "threshold": ..., "checked": ..., "llm_calls": ..., "embed_misses": ..., "errors": ...}` が入る（`--verify none` のときは `checked: 0` など全て0）。
 
 ## 編纂（compile）と承認フロー
 
@@ -175,16 +188,40 @@ GEMINI_API_KEY=xxxxxxxx
 
 `lint --verify` の照合精度（embedding / llm / both）を、正解データを使って計測する。
 
-1. `vault-lint eval fetch --category <カテゴリ名> --limit <件数> --out data/eval/vault` … Wikipedia から記事を取得して `10_sources/` に書き込む
+1. `vault-lint eval fetch --category <カテゴリ名> --limit <件数> --out data/eval/vault` … Wikipedia から記事を取得して `10_sources/` に書き込む（短すぎる記事・既存ファイル・ファイル名衝突はそれぞれ件数だけ表示してスキップする）
 2. `vault-lint compile --vault data/eval/vault ...` → `vault-lint approve <id> --vault data/eval/vault ...` … 取得した資料から要約（`20_summaries/`）を作る
 3. `vault-lint eval candidates --vault data/eval/vault --out data/eval/labels.jsonl` … 出典印付きの文から正解候補（`supported`）を抽出する
-4. `vault-lint eval perturb --vault data/eval/vault --labels data/eval/labels.jsonl [--seed 1] [--ratio 1.0]` … 一部の候補に摂動（段落ずらし・数値変更・別文への差し替え）を加え、`unsupported` 行として追加する
-5. 追加された行を人手で確認し、正しく判定できていれば `labels.jsonl` の各行の `human_checked` を `true` にする
-6. `vault-lint eval run --vault data/eval/vault --labels data/eval/labels.jsonl [--methods embedding,llm,both] [--seed 1] [--provider gemini|fake] [--out reports]` … 正解データを tune/test に分割し、embedding 方式は tune で閾値を選び、test で precision / recall / F1 / LLM 呼び出し回数などを `reports/eval_<date>.md` と `.json` に書き出す
+4. `vault-lint eval perturb --vault data/eval/vault --labels data/eval/labels.jsonl [--seed 1] [--ratio 1.0]` … 一部の候補に摂動（段落ずらし・数値変更・別文への差し替え）を加え、`unsupported` 行として追加する。フォールバック順は `shift_paragraph` → `swap_number` → `swap_sentence`
+5. original 行・perturbed 行それぞれ50件（計100件）を人手で確認し、誤りがあれば `label` を直し、見た行は `labels.jsonl` の `human_checked` を `true` にする
+6. `vault-lint eval run --vault data/eval/vault --labels data/eval/labels.jsonl [--methods embedding,llm,both] [--seed 1] [--provider gemini|fake] [--out reports]` … 正解データを **ペア単位**（元の文とその摂動twinが同じ半分に入るよう）で tune/test に分割し、embedding 方式は tune のみで閾値を選び、test で precision / recall / F1 / LLM 呼び出し回数などを `reports/eval_<date>.md` と `.json` に書き出す
+
+### 数値を読むときの注意（正直な前提）
+
+- **正例（unsupported）は合成データ**: 実際の「裏付けのない文」ではなく、機械的に作った摂動（段落ずらし・数値変更・別文への差し替え）を unsupported の正解としている。実運用でのすり抜け方とは性質が異なりうる
+- **クラスバランスは人為的**: `--ratio` で正例の割合を決めており、実際のvaultでの unsupported の出現率を反映しない。報告には tune/test それぞれの `class_balance`（supported/unsupported件数）を載せる
+- **摂動種別ごとの再現率に差がある**: `swap_sentence`（全く別の文に差し替え）は埋め込み・LLMどちらでも見分けやすい「簡単な」ケース、`swap_number`（数値だけ書き換え）は文面がほぼ同じままなので埋め込み類似度では特に見分けにくい「難しい」ケース。報告の「摂動種別ごとの再現率」は `kind=recall (n=件数)` の形式で、種別ごとに載せる
+- **`both` は embedding でチューニングした閾値を使う**: tune データで最良のF1を出す閾値を選ぶため、test データの分布が大きく異なると最適とは限らない
+- **`partial` の扱いはlintとevalで異なる**: LLMが `partial`（一部だけ裏付けあり）と判定した場合、lint では `supported` 扱いにする（過検出を避ける）が、eval の精度計測では `unsupported` 扱いにする（厳しめに見積もる）。報告には方式ごとの `partial` 件数も載せる
+- **分割はペア単位でグループ化**: 元の文とその摂動 twin が tune/test の異なる側に分かれると、片方の文を学習・調整に使ってもう片方をテストに使うのと同じ情報漏洩になる。`split_rows` は基底ID（`-p` を除いたID）でグループ化し、重複行（`(text, source_rel, paragraph)` が一致するもの。先勝ち）を除いてから分割する
+- **報告には n / seed / モデル / エラー数を必ず記録する**: `reports/eval_<date>.json` に `seed` / `provider` / `model` / `embed_model` / `labels_path` / `labels_sha256` / `class_balance` を、各方式の結果に `errors`（照合に失敗して集計から除外した件数）と `partial_count` を含める。エラー件数が `max(2, テスト件数の2%)` を超えた方式は、そこまでの結果を（`aborted: true` を付けて）報告した上で実行を打ち切る
+- **人手確認の件数を明記する**: original/perturbed それぞれ何件を人手確認し、何件を訂正したかを下の表とあわせて記載する
 
 ### ライセンス表記
 
-本リポジトリの `data/eval/` に含まれる Wikipedia 由来の資料は CC BY-SA 4.0 です。各ファイルの frontmatter に出典 URL があります。
+本リポジトリの `data/eval/` に含まれる Wikipedia 由来の資料、および評価用vaultの要約（`20_summaries/`）は CC BY-SA 4.0 の元記事から作成した派生物です。各ソースファイルの frontmatter に出典 URL があります。
+
+### 評価結果
+
+（鍵が用意でき次第、実データで更新）
+
+| method | threshold | precision | recall | F1 | accuracy | LLM calls | errors | partial |
+|---|---|---|---|---|---|---|---|---|
+| embedding | — | — | — | — | — | — | — | — |
+| llm | — | — | — | — | — | — | — | — |
+| both | — | — | — | — | — | — | — | — |
+
+- n(tune) = —, n(test) = —, seed = —, model = —, embed_model = —
+- 人手確認: original — 件（訂正 — 件）/ perturbed — 件（訂正 — 件）
 
 ## 開発
 
