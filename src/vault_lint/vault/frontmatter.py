@@ -25,4 +25,4 @@ def split_frontmatter(text: str) -> tuple[dict, str, int]:
                 raise ValueError("frontmatter は辞書である必要があります")
             body = "\n".join(lines[i + 1:])
             return data, body, i + 2
-    return {}, text, 1
+    raise ValueError("frontmatter が閉じていません")

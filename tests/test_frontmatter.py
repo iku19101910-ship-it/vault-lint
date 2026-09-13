@@ -20,3 +20,9 @@ def test_invalid_yaml_raises_with_reason():
     import pytest
     with pytest.raises(ValueError, match="frontmatter"):
         split_frontmatter("---\ntype: [unclosed\n---\nbody\n")
+
+
+def test_unterminated_frontmatter_raises():
+    import pytest
+    with pytest.raises(ValueError, match="閉じていません"):
+        split_frontmatter("---\ntype: summary\n# 本文\n")
