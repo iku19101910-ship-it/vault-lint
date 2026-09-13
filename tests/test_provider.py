@@ -21,6 +21,7 @@ def test_fake_embed_is_deterministic_and_sized():
 
 def test_gemini_without_key_raises_config_error(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     with pytest.raises(ConfigError, match="GEMINI_API_KEY"):
         get_provider("gemini")
 
