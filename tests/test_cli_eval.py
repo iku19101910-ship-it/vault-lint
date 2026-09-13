@@ -37,8 +37,21 @@ def test_candidates_perturb_run_flow(tmp_path: Path, monkeypatch, capsys):
     assert len(labels.read_text(encoding="utf-8").splitlines()) > n
     assert cli.main(["eval", "perturb", "--vault", str(vault), "--labels", str(labels)]) == 2  # 二重摂動を拒否
     monkeypatch.setattr(cli, "get_provider", lambda name: FakeProvider(responses=[{"verdict": "no", "reason": ""}] * 100, dim=4))
+    monkeypatch.setattr(cli, "_load_env", lambda env_file: None)  # 実物の .env を読み込ませない
     code = cli.main(["eval", "run", "--vault", str(vault), "--labels", str(labels), "--methods", "llm",
                      "--provider", "fake", "--out", str(tmp_path / "out"), "--date", "2026-09-14"])
     out = capsys.readouterr().out
     assert code == 0 and "| llm |" in out
     assert (tmp_path / "out" / "eval_2026-09-14.json").exists()
+
+
+def test_eval_run_rejects_empty_methods(tmp_path: Path, monkeypatch, capsys):
+    vault = _vault(tmp_path)
+    labels = tmp_path / "labels.jsonl"
+    assert cli.main(["eval", "candidates", "--vault", str(vault), "--out", str(labels)]) == 0
+    monkeypatch.setattr(cli, "get_provider", lambda name: FakeProvider(dim=4))
+    monkeypatch.setattr(cli, "_load_env", lambda env_file: None)
+    code = cli.main(["eval", "run", "--vault", str(vault), "--labels", str(labels), "--methods", "  ",
+                     "--provider", "fake", "--out", str(tmp_path / "out")])
+    assert code == 2
+    assert "--methods" in capsys.readouterr().err

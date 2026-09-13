@@ -195,13 +195,25 @@ def _cmd_eval_perturb(args: argparse.Namespace) -> int:
 
 
 def _cmd_eval_run(args: argparse.Namespace) -> int:
+    methods = tuple(m.strip() for m in args.methods.split(",") if m.strip())
+    if not methods:
+        raise ValueError("--methods が空です")
+    for m in methods:
+        if m not in ("embedding", "llm", "both"):
+            raise ValueError(f"未知の方式です: {m}")
     _load_env(args.env_file)
     provider = get_provider(args.provider)
-    methods = tuple(m.strip() for m in args.methods.split(",") if m.strip())
-    rep = run_eval(args.vault, args.labels, provider, methods, seed=args.seed,
-                   embed_cache_path=args.out / "embed_cache.sqlite", out_dir=args.out, date=args.date)
+    model = getattr(provider, "_model", "?")
+    embed_model = getattr(provider, "_embed_model", "?")
+    try:
+        rep = run_eval(args.vault, args.labels, provider, methods, seed=args.seed,
+                       embed_cache_path=args.out / "embed_cache.sqlite", out_dir=args.out, date=args.date,
+                       provider_name=args.provider, model=model, embed_model=embed_model)
+    except RuntimeError as e:
+        print(f"エラー: {e}", file=sys.stderr)
+        return 1
     print(render_eval_markdown(rep))
-    return 0
+    return 1 if any(r.errors > 0 for r in rep.results) else 0
 
 
 _EVAL_COMMANDS = {"fetch": _cmd_eval_fetch, "candidates": _cmd_eval_candidates,

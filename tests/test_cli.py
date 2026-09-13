@@ -102,8 +102,11 @@ def test_lint_verify_embedding_uses_cache_file(tmp_path: Path, monkeypatch):
 
 
 def test_lint_verify_requires_provider_config(tmp_path: Path, capsys, monkeypatch):
+    from vault_lint import cli as cli_module
+
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.setattr(cli_module, "_load_env", lambda env_file: None)  # 実物の .env を読み込ませない
     vault = _copy_vault(tmp_path)
     code = main(["lint", "--vault", str(vault), "--reports", str(tmp_path / "reports"), "--verify", "llm"])
     assert code == 2 and "GEMINI_API_KEY" in capsys.readouterr().err
