@@ -19,3 +19,10 @@ def test_parse_citations_only_matches_source_paragraph_form():
 def test_strip_citations_removes_only_citations():
     text = "文。[[10_sources/機械学習#p2]] [[40_concepts/教師あり学習]]"
     assert strip_citations(text) == "文。 [[40_concepts/教師あり学習]]"
+
+
+def test_parse_citations_accepts_alias():
+    text = "文である。[[10_sources/x#p1|出典]]"
+    cites = parse_citations(text)
+    assert [(c.source_rel, c.paragraph) for c in cites] == [("10_sources/x.md", 1)]
+    assert cites[0].raw == "[[10_sources/x#p1|出典]]"

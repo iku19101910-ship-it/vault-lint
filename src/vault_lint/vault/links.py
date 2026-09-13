@@ -5,7 +5,7 @@ import re
 from vault_lint.models import Citation
 
 WIKILINK_RE = re.compile(r"\[\[([^\]\|#]+)(?:#[^\]\|]*)?(?:\|[^\]]*)?\]\]")
-CITATION_RE = re.compile(r"\[\[(10_sources/[^\]\|#]+)#p(\d+)\]\]")
+CITATION_RE = re.compile(r"\[\[(10_sources/[^\]\|#]+)#p(\d+)(?:\|[^\]]*)?\]\]")
 
 
 def extract_wikilinks(text: str) -> list[str]:
