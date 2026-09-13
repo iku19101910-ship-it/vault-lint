@@ -76,3 +76,59 @@ def test_parse_rejects_duplicate_target_rel_within_response():
 def test_sanitize_filename():
     assert sanitize_filename('a/b\\c:d*e?f"g<h>i|j') == "a_b_c_d_e_f_g_h_i_j"
     assert sanitize_filename("  空白  ") == "空白"
+
+
+def test_sanitize_filename_rejects_windows_reserved_names_case_insensitively():
+    assert sanitize_filename("CON") == "CON_page"
+    assert sanitize_filename("con") == "con_page"
+    assert sanitize_filename("LPT1") == "LPT1_page"
+    assert sanitize_filename("com9") == "com9_page"
+    assert sanitize_filename("普通のタイトル") == "普通のタイトル"
+
+
+def test_sanitize_filename_strips_trailing_dots_and_spaces():
+    assert sanitize_filename("題名... ") == "題名"
+    assert sanitize_filename("   ") == "_page"
+
+
+def test_sentence_text_rejects_newline():
+    v = Vault(FIXTURE)
+    bad = _ok()
+    bad["summary"]["sentences"][0]["text"] = "一文目。\n二文目。"
+    with pytest.raises(ValueError, match="改行"):
+        parse_response(bad, "10_sources/機械学習.md", 3, v)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["# 見出し", "> 引用", "- 箇条書き", "* 箇条書き", "| 表 |", "```コード```"],
+)
+def test_sentence_text_rejects_markdown_prefixes(text):
+    v = Vault(FIXTURE)
+    bad = _ok()
+    bad["summary"]["sentences"][0]["text"] = text
+    with pytest.raises(ValueError):
+        parse_response(bad, "10_sources/機械学習.md", 3, v)
+
+
+def test_sentence_text_rejects_wikilink():
+    v = Vault(FIXTURE)
+    bad = _ok()
+    bad["summary"]["sentences"][0]["text"] = "詳細は[[40_concepts/教師あり学習]]を見よ。"
+    with pytest.raises(ValueError):
+        parse_response(bad, "10_sources/機械学習.md", 3, v)
+
+
+def test_sentence_text_rejects_multiple_sentences():
+    v = Vault(FIXTURE)
+    bad = _ok()
+    bad["summary"]["sentences"][0]["text"] = "一文目。二文目。"
+    with pytest.raises(ValueError):
+        parse_response(bad, "10_sources/機械学習.md", 3, v)
+
+
+def test_sentence_text_accepts_single_sentence():
+    v = Vault(FIXTURE)
+    ok = _ok()
+    ok["summary"]["sentences"][0]["text"] = "これは1文だけです。"
+    parse_response(ok, "10_sources/機械学習.md", 3, v)

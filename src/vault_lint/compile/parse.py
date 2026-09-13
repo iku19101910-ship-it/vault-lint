@@ -5,12 +5,42 @@ from pathlib import Path
 
 from vault_lint.compile.types import KIND_FOLDER, CitedSentence, PageDraft
 from vault_lint.vault.repo import Vault
+from vault_lint.vault.sentences import split_sentences
 
 _BAD_CHARS = re.compile(r'[\\/:*?"<>|]')
+_RESERVED_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+_BAD_PREFIXES = ("#", ">", "-", "*", "|", "```")
 
 
 def sanitize_filename(title: str) -> str:
-    return _BAD_CHARS.sub("_", title).strip()
+    name = _BAD_CHARS.sub("_", title).strip()
+    name = name.rstrip(" .")
+    if not name:
+        return "_page"
+    if name.upper() in _RESERVED_NAMES:
+        return f"{name}_page"
+    return name
+
+
+def _validate_renderable_sentence(text: str, where: str) -> None:
+    """LLMが返した1文が、そのまま1行として描画できる形になっているか検証する。
+
+    改行を含む・Markdown記法（見出し/引用/箇条書き/表/コードフェンス）で始まる・
+    複数文になっている・wikilinkを含む、のいずれかであれば ValueError。
+    """
+    prefix = text[:20]
+    if "\n" in text:
+        raise ValueError(f"{where}: 「{prefix}」に改行が含まれています")
+    if text.startswith(_BAD_PREFIXES):
+        raise ValueError(f"{where}: 「{prefix}」がMarkdown記法で始まっています")
+    if "[[" in text:
+        raise ValueError(f"{where}: 「{prefix}」にリンクが含まれています")
+    if len(split_sentences(text, 1)) != 1:
+        raise ValueError(f"{where}: 「{prefix}」が1文になっていません")
 
 
 def _sentences(items: object, where: str, paragraph_count: int) -> tuple[CitedSentence, ...]:
@@ -21,6 +51,7 @@ def _sentences(items: object, where: str, paragraph_count: int) -> tuple[CitedSe
         text = str(s.get("text", "")).strip() if isinstance(s, dict) else ""
         if not text:
             raise ValueError(f"{where}: {i + 1}文目の text が空です")
+        _validate_renderable_sentence(text, where)
         paras = s.get("paragraphs") if isinstance(s, dict) else None
         if not isinstance(paras, list) or not paras:
             raise ValueError(f"{where}: 「{text[:20]}」に出典の段落番号がありません")
