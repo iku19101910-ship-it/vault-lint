@@ -77,9 +77,20 @@ def _find_duplicates(notes: list[Note]) -> list[LintFinding]:
     return findings
 
 
+def _readable_notes(vault: Vault, folders: tuple[str, ...] | None) -> list[Note]:
+    """読めないノートは runner 側で parse_error として報告済みなので、ここでは静かに除外する。"""
+    notes = []
+    for rel in vault.iter_rels(folders):
+        try:
+            notes.append(vault.read_note(rel))
+        except (ValueError, OSError):
+            continue
+    return notes
+
+
 def check_structure(vault: Vault) -> list[LintFinding]:
-    all_notes = vault.iter_notes(folders=None)
-    lint_notes = vault.iter_notes()
+    all_notes = _readable_notes(vault, folders=None)
+    lint_notes = _readable_notes(vault, folders=Vault.LINT_FOLDERS)
     return (
         _find_orphans(vault, all_notes)
         + _find_broken_links(vault, lint_notes)

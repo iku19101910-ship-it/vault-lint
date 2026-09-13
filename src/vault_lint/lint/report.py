@@ -6,6 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from vault_lint.models import LintFinding, LintResult
+from vault_lint.vault.repo import Vault
 
 _ORDER = ("uncited", "broken_citation", "broken_link", "ambiguous_link", "orphan", "duplicate", "parse_error", "cited")
 _LABEL = {
@@ -42,17 +43,16 @@ def render_markdown(result: LintResult) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_reports(result: LintResult, vault_root: Path, reports_dir: Path) -> tuple[Path, Path]:
-    vault_root = Path(vault_root)
-    if not vault_root.is_dir():
-        raise FileNotFoundError(f"vault が見つかりません: {vault_root}")
-    md_path = vault_root / "90_system" / "lint_report.md"
-    md_path.parent.mkdir(parents=True, exist_ok=True)
-    md_path.write_text(render_markdown(result), encoding="utf-8")
+def write_reports(result: LintResult, vault: Vault, reports_dir: Path) -> tuple[Path, Path]:
+    md_rel = "90_system/lint_report.md"
+    vault.write_note(md_rel, render_markdown(result))
+    md_path = vault.root / md_rel
 
     json_path = Path(reports_dir) / f"lint_{result.date}.json"
     json_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
+        "schema": 1,
+        "vault": str(vault.root),
         "date": result.date,
         "counts": result.counts,
         "findings": [asdict(f) for f in result.findings],

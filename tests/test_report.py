@@ -4,14 +4,16 @@ from pathlib import Path
 import pytest
 
 from vault_lint.lint.report import build_result, render_markdown, write_reports
-from vault_lint.models import LintFinding
+from vault_lint.models import Citation, LintFinding
+from vault_lint.vault.repo import Vault
 
 
 def _sample():
+    citation = Citation(source_rel="10_sources/x.md", paragraph=1, raw="[[10_sources/x#p1]]")
     return [
         LintFinding("uncited", "20_summaries/a.md", 8, "深層学習は普及した。"),
         LintFinding("broken_citation", "20_summaries/a.md", 9, "強化学習。", "段落 p9 は存在しません"),
-        LintFinding("cited", "20_summaries/a.md", 7, "機械学習は。", "10_sources/x.md#p1"),
+        LintFinding("cited", "20_summaries/a.md", 7, "機械学習は。", "10_sources/x.md#p1", citations=(citation,)),
         LintFinding("orphan", "40_concepts/b.md", 0, "b", "どのノートからもリンクされていません"),
     ]
 
@@ -31,19 +33,26 @@ def test_render_markdown_lists_problems_but_not_cited():
 
 
 def test_write_reports_creates_both_files(tmp_path: Path):
-    vault = tmp_path / "vault"
-    (vault / "90_system").mkdir(parents=True)
+    vault_root = tmp_path / "vault"
+    vault_root.mkdir(parents=True)
+    vault = Vault(vault_root)
     md_path, json_path = write_reports(build_result(_sample(), "2026-09-14"), vault, tmp_path / "reports")
-    assert md_path == vault / "90_system" / "lint_report.md"
+    assert md_path == vault_root / "90_system" / "lint_report.md"
     assert json_path == tmp_path / "reports" / "lint_2026-09-14.json"
     data = json.loads(json_path.read_text(encoding="utf-8"))
+    assert data["schema"] == 1
+    assert data["vault"] == str(vault_root)
     assert data["date"] == "2026-09-14"
     assert data["counts"]["cited"] == 1
     assert len(data["findings"]) == 4
+    cited = next(f for f in data["findings"] if f["kind"] == "cited")
+    assert cited["citations"] == [
+        {"source_rel": "10_sources/x.md", "paragraph": 1, "raw": "[[10_sources/x#p1]]"}
+    ]
 
 
 def test_write_reports_refuses_missing_vault(tmp_path: Path):
     missing = tmp_path / "no_such_vault"
     with pytest.raises(FileNotFoundError, match="vault"):
-        write_reports(build_result(_sample(), "2026-09-14"), missing, tmp_path / "reports")
+        Vault(missing)
     assert not missing.exists()

@@ -28,8 +28,12 @@ def classify_citations(vault: Vault, note: Note) -> list[LintFinding]:
             if (reason := _check_citation(vault, c.source_rel, c.paragraph)) is not None
         ]
         if problems:
-            findings.append(LintFinding("broken_citation", note.rel, s.line_no, s.text, "; ".join(problems)))
+            findings.append(
+                LintFinding(
+                    "broken_citation", note.rel, s.line_no, s.text, "; ".join(problems), citations=s.citations
+                )
+            )
         else:
             targets = ", ".join(f"{c.source_rel}#p{c.paragraph}" for c in s.citations)
-            findings.append(LintFinding("cited", note.rel, s.line_no, s.text, targets))
+            findings.append(LintFinding("cited", note.rel, s.line_no, s.text, targets, citations=s.citations))
     return findings
