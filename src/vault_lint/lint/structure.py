@@ -38,12 +38,29 @@ def _find_orphans(vault: Vault, all_notes: list[Note]) -> list[LintFinding]:
 def _find_broken_links(vault: Vault, notes: list[Note]) -> list[LintFinding]:
     findings = []
     for note in notes:
+        in_code = False
         for i, line in enumerate(note.body.split("\n")):
+            if line.strip().startswith("```"):
+                in_code = not in_code
+                continue
+            if in_code:
+                continue
             without_citations = CITATION_RE.sub("", line)
             for target in extract_wikilinks(without_citations):
-                if vault.resolve_link(target) is None:
+                status, matches = vault.resolve_link_detail(target)
+                if status == "missing":
                     findings.append(
                         LintFinding("broken_link", note.rel, note.body_offset + i, line.strip(), f"リンク先が見つかりません: {target}")
+                    )
+                elif status == "ambiguous":
+                    findings.append(
+                        LintFinding(
+                            "ambiguous_link",
+                            note.rel,
+                            note.body_offset + i,
+                            line.strip(),
+                            f"候補が複数あります: {', '.join(matches)}",
+                        )
                     )
     return findings
 

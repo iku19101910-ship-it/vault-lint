@@ -7,13 +7,15 @@ from pathlib import Path
 
 from vault_lint.models import LintFinding, LintResult
 
-_ORDER = ("uncited", "broken_citation", "broken_link", "orphan", "duplicate", "cited")
+_ORDER = ("uncited", "broken_citation", "broken_link", "ambiguous_link", "orphan", "duplicate", "parse_error", "cited")
 _LABEL = {
     "uncited": "出典印のない文",
     "broken_citation": "切れた出典",
     "broken_link": "切れたリンク",
+    "ambiguous_link": "曖昧なリンク",
     "orphan": "孤立ページ",
     "duplicate": "重複候補",
+    "parse_error": "読めなかったノート",
 }
 
 

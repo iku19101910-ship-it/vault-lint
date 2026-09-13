@@ -39,6 +39,19 @@ def test_resolve_link_by_rel_and_by_basename():
     assert v.resolve_link("40_concepts/存在しない概念") is None
 
 
+VAULT_EDGE = Path(__file__).parent / "fixtures" / "vault_edge"
+
+
+def test_resolve_link_detail_ok_missing_ambiguous():
+    v = Vault(VAULT_EDGE)
+    assert v.resolve_link_detail("40_concepts/x") == ("ok", ["40_concepts/x.md"])
+    status, matches = v.resolve_link_detail("x")
+    assert status == "ambiguous"
+    assert sorted(matches) == ["30_entities/x.md", "40_concepts/x.md"]
+    assert v.resolve_link_detail("存在しない") == ("missing", [])
+    assert v.resolve_link("x") is None
+
+
 def test_source_paragraphs_and_missing_source():
     v = Vault(FIXTURE)
     assert len(v.source_paragraphs("10_sources/機械学習.md")) == 3

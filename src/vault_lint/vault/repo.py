@@ -46,15 +46,24 @@ class Vault:
         fm, body, offset = split_frontmatter(text)
         return Note(path=path, rel=rel, frontmatter=fm, body=body, body_offset=offset)
 
-    def resolve_link(self, target: str) -> str | None:
+    def resolve_link_detail(self, target: str) -> tuple[str, list[str]]:
+        """リンク先を解決する。戻り値は ("ok", [rel]) / ("missing", []) / ("ambiguous", [rels...])。"""
         target = target.strip()
         candidate = target if target.endswith(".md") else target + ".md"
         if self.exists(candidate):
-            return candidate
+            return "ok", [candidate]
         stem = Path(target).name
         stem = stem[:-3] if stem.endswith(".md") else stem
-        matches = [self._rel(p) for p in self._all_md() if p.stem == stem]
-        return matches[0] if len(matches) == 1 else None
+        matches = sorted(self._rel(p) for p in self._all_md() if p.stem == stem)
+        if len(matches) == 1:
+            return "ok", matches
+        if not matches:
+            return "missing", []
+        return "ambiguous", matches
+
+    def resolve_link(self, target: str) -> str | None:
+        status, matches = self.resolve_link_detail(target)
+        return matches[0] if status == "ok" else None
 
     def source_paragraphs(self, source_rel: str) -> list[Paragraph]:
         path = self.root / source_rel
