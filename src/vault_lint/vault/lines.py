@@ -20,6 +20,16 @@ def is_rule(line: str) -> bool:
     return bool(_RULE_RE.match(line.strip()))
 
 
+def count_fences(body: str) -> int:
+    return sum(1 for line in body.split("\n") if line.strip().startswith("```"))
+
+
+def assert_fences_closed(body: str) -> None:
+    """コードフェンス（```）が奇数個なら ValueError。段落番号と文分割の安定性を守るため。"""
+    if count_fences(body) % 2 == 1:
+        raise ValueError("コードフェンスが閉じていません")
+
+
 def iter_content_lines(body: str) -> Iterator[tuple[int, str]]:
     """フェンス内・空行・見出し・表の行・罫線を除いた「地の文」行を (0始まりの行index, 生の行) で返す。"""
     in_code = False

@@ -11,6 +11,8 @@ def _check_citation(vault: Vault, source_rel: str, paragraph: int) -> str | None
         paragraphs = vault.source_paragraphs(source_rel)
     except FileNotFoundError:
         return f"資料が存在しません: {source_rel}"
+    except ValueError as e:
+        return f"資料を解析できません: {source_rel}（{e}）"
     if not 1 <= paragraph <= len(paragraphs):
         return f"段落 p{paragraph} は存在しません（{source_rel} は {len(paragraphs)} 段落）"
     return None

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from vault_lint.models import Note, Paragraph
 from vault_lint.vault.frontmatter import split_frontmatter
+from vault_lint.vault.lines import assert_fences_closed
 from vault_lint.vault.paragraphs import split_paragraphs
 
 _READONLY_DIR = "10_sources"
@@ -54,6 +55,7 @@ class Vault:
         # read_text は改行を universal newlines として正規化するため、CRLF が解析側に渡ることはない
         text = path.read_text(encoding="utf-8-sig")
         fm, body, offset = split_frontmatter(text)
+        assert_fences_closed(body)
         return Note(path=path, rel=rel, frontmatter=fm, body=body, body_offset=offset)
 
     def resolve_link_detail(self, target: str) -> tuple[str, list[str]]:
@@ -81,7 +83,9 @@ class Vault:
         path = self.root / source_rel
         if not path.is_file():
             raise FileNotFoundError(f"資料が見つかりません: {source_rel}")
-        paragraphs = split_paragraphs(path.read_text(encoding="utf-8-sig"))
+        text = path.read_text(encoding="utf-8-sig")
+        assert_fences_closed(text)
+        paragraphs = split_paragraphs(text)
         self._source_paragraphs_cache[source_rel] = paragraphs
         return paragraphs
 
@@ -98,3 +102,4 @@ class Vault:
         path = self._resolve_writable(rel)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+        self.refresh()
