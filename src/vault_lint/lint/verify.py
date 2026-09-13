@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 
 from vault_lint.llm.embed_cache import EmbedCache, cosine
 from vault_lint.llm.provider import Provider
+from vault_lint.llm.verdict_cache import VerdictCache
 from vault_lint.models import LintFinding
 from vault_lint.vault.repo import Vault
 
@@ -34,6 +36,13 @@ JSON で verdict と reason を返してください。
 {paragraphs}
 """
 
+# APIキーなどの秘匿情報がエラー文言経由で報告書に残らないように除去する。
+_SECRET_PATTERN = re.compile(r"AIza[0-9A-Za-z_-]+|key=[^&\s]+")
+
+
+def _sanitize_error(text: str) -> str:
+    return _SECRET_PATTERN.sub("[REDACTED]", text)
+
 
 @dataclass
 class VerifyStats:
@@ -55,17 +64,28 @@ def _embedding_score(sentence: str, paragraphs: list[str], cache: EmbedCache) ->
     return scores[best], best + 1
 
 
-def _llm_verdict(sentence: str, paragraphs: list[str], provider: Provider) -> tuple[str, str]:
+def _llm_verdict(
+    sentence: str, paragraphs: list[str], provider: Provider, verdicts: VerdictCache | None = None,
+) -> tuple[str, str]:
+    model_tag = getattr(provider, "_model", "default")
+    if verdicts is not None:
+        cached = verdicts.get(model_tag, sentence, paragraphs)
+        if cached is not None:
+            return cached["verdict"], cached["reason"]
     data = provider.generate(build_verify_prompt(sentence, paragraphs), VERIFY_SCHEMA)
     verdict = data.get("verdict") if isinstance(data, dict) else None
     if verdict not in ("yes", "no", "partial"):
         raise ValueError(f"LLM の verdict が不正です: {verdict!r}")
-    return verdict, str(data.get("reason", "")).strip()
+    reason = str(data.get("reason", "")).strip()
+    if verdicts is not None:
+        verdicts.put(model_tag, sentence, paragraphs, verdict, reason)
+    return verdict, reason
 
 
 def judge_pair(
     sentence: str, paragraphs: list[str], method: str, threshold: float,
     cache: EmbedCache | None, provider: Provider | None,
+    partial_is_supported: bool = True, verdicts: VerdictCache | None = None,
 ) -> tuple[str, float | None, str]:
     if method not in ("embedding", "llm", "both"):
         raise ValueError(f"未知の照合方式です: {method}")
@@ -81,8 +101,13 @@ def judge_pair(
         score, emb_detail = None, ""
     if provider is None:
         raise ValueError("llm 方式には Provider が必要です")
-    verdict, reason = _llm_verdict(sentence, paragraphs, provider)
-    kind = "unsupported" if verdict == "no" else "supported"
+    verdict, reason = _llm_verdict(sentence, paragraphs, provider, verdicts)
+    if verdict == "no":
+        kind = "unsupported"
+    elif verdict == "partial":
+        kind = "supported" if partial_is_supported else "unsupported"
+    else:
+        kind = "supported"
     llm_detail = f"llm: {verdict} — {reason}" if reason else f"llm: {verdict}"
     detail = f"{llm_detail}; {emb_detail}" if emb_detail else llm_detail
     return kind, score, detail
@@ -98,25 +123,27 @@ def _paragraph_texts(vault: Vault, finding: LintFinding) -> list[str]:
 
 def verify_findings(
     vault: Vault, findings: list[LintFinding], method: str, threshold: float,
-    cache: EmbedCache | None, provider: Provider | None,
+    cache: EmbedCache | None, provider: Provider | None, verdicts: VerdictCache | None = None,
 ) -> tuple[list[LintFinding], VerifyStats]:
     stats = VerifyStats()
     if method == "none":
         return list(findings), stats
     out: list[LintFinding] = []
     misses_before = cache.misses if cache else 0
-    calls_before = len(getattr(provider, "calls", [])) if provider else 0
+    calls_before = len(provider.calls) if provider else 0
     for f in findings:
         if f.kind != "cited":
             out.append(f)
             continue
         stats.checked += 1
         try:
-            kind, score, detail = judge_pair(f.text, _paragraph_texts(vault, f), method, threshold, cache, provider)
+            kind, score, detail = judge_pair(
+                f.text, _paragraph_texts(vault, f), method, threshold, cache, provider, verdicts=verdicts
+            )
             out.append(replace(f, kind=kind, score=score, detail=detail))
         except (ValueError, RuntimeError, OSError) as e:
             stats.errors += 1
-            out.append(replace(f, kind="verify_error", detail=f"照合できませんでした: {e}"))
+            out.append(replace(f, kind="verify_error", detail=f"照合できませんでした: {_sanitize_error(str(e))}"))
     stats.embed_misses = (cache.misses - misses_before) if cache else 0
-    stats.llm_calls = (len(getattr(provider, "calls", [])) - calls_before) if provider else 0
+    stats.llm_calls = (len(provider.calls) - calls_before) if provider else 0
     return out, stats

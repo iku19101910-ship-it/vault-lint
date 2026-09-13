@@ -10,6 +10,7 @@ from vault_lint.lint.structure import check_structure
 from vault_lint.lint.verify import DEFAULT_THRESHOLD, VerifyStats, verify_findings
 from vault_lint.llm.embed_cache import EmbedCache
 from vault_lint.llm.provider import Provider
+from vault_lint.llm.verdict_cache import VerdictCache
 from vault_lint.models import LintFinding, LintResult
 from vault_lint.vault.repo import Vault
 
@@ -35,11 +36,16 @@ def run_lint(
         cache = None
         if verify in ("embedding", "both"):
             cache = EmbedCache(embed_cache_path or reports_dir / "embed_cache.sqlite", provider)
+        verdicts = None
+        if verify in ("llm", "both"):
+            verdicts = VerdictCache(reports_dir / "verdict_cache.sqlite")
         try:
-            findings, stats = verify_findings(vault, findings, verify, threshold, cache, provider)
+            findings, stats = verify_findings(vault, findings, verify, threshold, cache, provider, verdicts=verdicts)
         finally:
             if cache is not None:
                 cache.close()
+            if verdicts is not None:
+                verdicts.close()
     findings.extend(check_structure(vault))
     result = build_result(findings, date or _date.today().isoformat())
     extra = {"verify": {"method": verify, "threshold": threshold, **asdict(stats)}}

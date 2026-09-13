@@ -28,11 +28,11 @@ def test_prompt_and_schema():
 
 
 def test_embedding_supported_and_unsupported(tmp_path: Path):
-    cache = EmbedCache(tmp_path / "c.sqlite", VecProvider())
-    kind, score, detail = judge_pair("近い文。", ["段落A"], "embedding", 0.75, cache, None)
-    assert kind == "supported" and score is not None and score > 0.9 and "embedding" in detail
-    kind, score, _ = judge_pair("近い文。", ["段落B"], "embedding", 0.75, cache, None)
-    assert kind == "unsupported" and score < 0.75
+    with EmbedCache(tmp_path / "c.sqlite", VecProvider()) as cache:
+        kind, score, detail = judge_pair("近い文。", ["段落A"], "embedding", 0.75, cache, None)
+        assert kind == "supported" and score is not None and score > 0.9 and "embedding" in detail
+        kind, score, _ = judge_pair("近い文。", ["段落B"], "embedding", 0.75, cache, None)
+        assert kind == "unsupported" and score < 0.75
 
 
 def test_llm_verdicts(tmp_path: Path):
@@ -51,11 +51,47 @@ def test_llm_bad_response_raises(tmp_path: Path):
 
 def test_both_skips_llm_when_similar(tmp_path: Path):
     p = FakeProvider(responses=[{"verdict": "no", "reason": "x"}])
-    cache = EmbedCache(tmp_path / "c.sqlite", VecProvider())
-    kind, _, _ = judge_pair("近い文。", ["段落A"], "both", 0.75, cache, p)
-    assert kind == "supported" and p.calls == []
-    kind, _, detail = judge_pair("遠い文。", ["段落A"], "both", 0.75, cache, p)
-    assert kind == "unsupported" and len(p.calls) == 1 and "llm" in detail and "embedding" in detail
+    with EmbedCache(tmp_path / "c.sqlite", VecProvider()) as cache:
+        kind, _, _ = judge_pair("近い文。", ["段落A"], "both", 0.75, cache, p)
+        assert kind == "supported" and p.calls == []
+        kind, _, detail = judge_pair("遠い文。", ["段落A"], "both", 0.75, cache, p)
+        assert kind == "unsupported" and len(p.calls) == 1 and "llm" in detail and "embedding" in detail
+
+
+def test_partial_is_supported_true_by_default_false_for_eval():
+    p = FakeProvider(responses=[{"verdict": "partial", "reason": "半分"}])
+    kind, _, _ = judge_pair("文。", ["段落"], "llm", 0.75, None, p)
+    assert kind == "supported"
+    p2 = FakeProvider(responses=[{"verdict": "partial", "reason": "半分"}])
+    kind2, _, _ = judge_pair("文。", ["段落"], "llm", 0.75, None, p2, partial_is_supported=False)
+    assert kind2 == "unsupported"
+
+
+def test_verdict_cache_avoids_second_provider_call(tmp_path: Path):
+    from vault_lint.llm.verdict_cache import VerdictCache
+
+    p = FakeProvider(responses=[{"verdict": "yes", "reason": "r"}])
+    with VerdictCache(tmp_path / "v.sqlite") as verdicts:
+        k1, _, _ = judge_pair("文。", ["段落"], "llm", 0.75, None, p, verdicts=verdicts)
+        assert k1 == "supported" and len(p.calls) == 1
+        k2, _, _ = judge_pair("文。", ["段落"], "llm", 0.75, None, p, verdicts=verdicts)
+        assert k2 == "supported" and len(p.calls) == 1  # 2回目はキャッシュにヒットしプロバイダを呼ばない
+
+
+def test_verify_error_detail_redacts_api_key(tmp_path: Path):
+    class BoomProvider(FakeProvider):
+        def generate(self, prompt, schema):
+            self.calls.append(prompt)
+            raise RuntimeError("failed: https://x/?key=AIzaSyABCDEF1234567890 also AIzaSyZZZZZZZZZZZZZZZZZZZZ")
+
+    v = Vault(FIXTURE)
+    findings = classify_citations(v, v.read_note("20_summaries/機械学習の概要.md"))
+    out, stats = verify_findings(v, findings, "llm", 0.75, None, BoomProvider())
+    errored = [f for f in out if f.kind == "verify_error"]
+    assert errored and stats.errors == len(errored)
+    for f in errored:
+        assert "AIza" not in f.detail and "key=" not in f.detail
+        assert "[REDACTED]" in f.detail
 
 
 def test_verify_findings_replaces_cited_only(tmp_path: Path):

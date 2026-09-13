@@ -9,6 +9,12 @@ class ConfigError(Exception):
 
 
 class Provider(Protocol):
+    """LLM/埋め込みプロバイダの共通インターフェース。
+
+    calls: これまでに generate() へ渡したプロンプトの履歴（呼び出し回数の計測に使う）。
+    """
+    calls: list[str]
+
     def generate(self, prompt: str, schema: dict) -> dict: ...
     def embed(self, texts: list[str]) -> list[list[float]]: ...
 
