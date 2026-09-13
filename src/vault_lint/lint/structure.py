@@ -28,10 +28,11 @@ def _find_orphans(vault: Vault, all_notes: list[Note]) -> list[LintFinding]:
             rel = vault.resolve_link(target)
             if rel and rel != note.rel:
                 inlinks[rel] = inlinks.get(rel, 0) + 1
+    lint_rels = set(vault.iter_rels())
     return [
         LintFinding("orphan", n.rel, 0, Path(n.rel).stem, "どのノートからもリンクされていません")
-        for n in vault.iter_notes()
-        if inlinks.get(n.rel, 0) == 0
+        for n in all_notes
+        if n.rel in lint_rels and inlinks.get(n.rel, 0) == 0
     ]
 
 

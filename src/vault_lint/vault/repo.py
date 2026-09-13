@@ -17,32 +17,42 @@ class Vault:
         self.root = Path(root)
         if not self.root.is_dir():
             raise FileNotFoundError(f"vault が見つかりません: {self.root}")
+        self._all_md_cache: list[Path] | None = None
+        self._source_paragraphs_cache: dict[str, list[Paragraph]] = {}
+
+    def refresh(self) -> None:
+        """ファイル一覧・段落キャッシュを破棄する。走査中にファイルが増減した場合に呼ぶ。"""
+        self._all_md_cache = None
+        self._source_paragraphs_cache = {}
 
     def _rel(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix()
 
     def _all_md(self) -> list[Path]:
-        files = [
-            p for p in self.root.rglob("*.md")
-            if not any(part in _SKIP_DIRS for part in p.relative_to(self.root).parts)
-        ]
-        return sorted(files, key=lambda p: self._rel(p))
+        if self._all_md_cache is None:
+            files = [
+                p for p in self.root.rglob("*.md")
+                if not any(part in _SKIP_DIRS for part in p.relative_to(self.root).parts)
+            ]
+            self._all_md_cache = sorted(files, key=lambda p: self._rel(p))
+        return self._all_md_cache
+
+    def iter_rels(self, folders: tuple[str, ...] | None = LINT_FOLDERS) -> list[str]:
+        rels = [self._rel(p) for p in self._all_md()]
+        if folders is not None:
+            rels = [rel for rel in rels if any(rel.startswith(f + "/") for f in folders)]
+        return rels
 
     def iter_notes(self, folders: tuple[str, ...] | None = LINT_FOLDERS) -> list[Note]:
-        notes = []
-        for p in self._all_md():
-            rel = self._rel(p)
-            if folders is not None and not any(rel.startswith(f + "/") for f in folders):
-                continue
-            notes.append(self.read_note(rel))
-        return notes
+        return [self.read_note(rel) for rel in self.iter_rels(folders)]
 
     def exists(self, rel: str) -> bool:
         return (self.root / rel).is_file()
 
     def read_note(self, rel: str) -> Note:
         path = self.root / rel
-        text = path.read_text(encoding="utf-8")
+        # read_text は改行を universal newlines として正規化するため、CRLF が解析側に渡ることはない
+        text = path.read_text(encoding="utf-8-sig")
         fm, body, offset = split_frontmatter(text)
         return Note(path=path, rel=rel, frontmatter=fm, body=body, body_offset=offset)
 
@@ -66,10 +76,14 @@ class Vault:
         return matches[0] if status == "ok" else None
 
     def source_paragraphs(self, source_rel: str) -> list[Paragraph]:
+        if source_rel in self._source_paragraphs_cache:
+            return self._source_paragraphs_cache[source_rel]
         path = self.root / source_rel
         if not path.is_file():
             raise FileNotFoundError(f"資料が見つかりません: {source_rel}")
-        return split_paragraphs(path.read_text(encoding="utf-8"))
+        paragraphs = split_paragraphs(path.read_text(encoding="utf-8-sig"))
+        self._source_paragraphs_cache[source_rel] = paragraphs
+        return paragraphs
 
     def _resolve_writable(self, rel: str) -> Path:
         root = self.root.resolve()
