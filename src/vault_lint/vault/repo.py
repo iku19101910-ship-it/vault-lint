@@ -6,7 +6,7 @@ from vault_lint.models import Note, Paragraph
 from vault_lint.vault.frontmatter import split_frontmatter
 from vault_lint.vault.paragraphs import split_paragraphs
 
-_READONLY_PREFIX = "10_sources/"
+_READONLY_DIR = "10_sources"
 _SKIP_DIRS = {".obsidian", ".git"}
 
 
@@ -62,9 +62,16 @@ class Vault:
             raise FileNotFoundError(f"資料が見つかりません: {source_rel}")
         return split_paragraphs(path.read_text(encoding="utf-8"))
 
+    def _resolve_writable(self, rel: str) -> Path:
+        root = self.root.resolve()
+        target = (root / rel).resolve()
+        if not target.is_relative_to(root):
+            raise PermissionError(f"vault の外には書き込めません: {rel}")
+        if target.is_relative_to(root / _READONLY_DIR):
+            raise PermissionError(f"{_READONLY_DIR}/ は読み取り専用です: {rel}")
+        return target
+
     def write_note(self, rel: str, text: str) -> None:
-        if rel.replace("\\", "/").startswith(_READONLY_PREFIX):
-            raise PermissionError(f"{_READONLY_PREFIX} は読み取り専用です: {rel}")
-        path = self.root / rel
+        path = self._resolve_writable(rel)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")

@@ -52,3 +52,25 @@ def test_write_note_refuses_sources(tmp_path: Path):
         v.write_note("10_sources/x.md", "text")
     v.write_note("20_summaries/x.md", "text")
     assert (tmp_path / "20_summaries" / "x.md").read_text(encoding="utf-8") == "text"
+
+
+@pytest.mark.parametrize(
+    "rel",
+    ["10_sources/x.md", "./10_sources/x.md", "20_summaries/../10_sources/x.md"],
+)
+def test_write_note_refuses_sources_variants(tmp_path: Path, rel: str):
+    v = Vault(tmp_path)
+    with pytest.raises(PermissionError):
+        v.write_note(rel, "text")
+    assert not (tmp_path / "10_sources" / "x.md").exists()
+
+
+def test_write_note_refuses_outside_vault(tmp_path: Path):
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    v = Vault(vault)
+    with pytest.raises(PermissionError):
+        v.write_note(str(tmp_path / "outside.md"), "text")
+    with pytest.raises(PermissionError):
+        v.write_note("../outside.md", "text")
+    assert not (tmp_path / "outside.md").exists()
