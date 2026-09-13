@@ -36,6 +36,17 @@ def test_write_and_load_roundtrip(tmp_path: Path):
     assert load_rendered(tmp_path, loaded) == rendered
 
 
+def test_write_proposal_rejects_duplicate_target_rel(tmp_path: Path):
+    pages = (
+        PageDraft("summary", "要約", (), "一行", (CitedSentence("文。", (1,)),), "20_summaries/機械学習.md", False),
+        PageDraft("summary", "要約2", (), "一行", (CitedSentence("文。", (1,)),), "20_summaries/機械学習.md", False),
+    )
+    p = Proposal("id1", "10_sources/機械学習.md", "abc", "2026-09-14", pages, {})
+    with pytest.raises(ValueError, match="同じファイル"):
+        write_proposal(tmp_path, p, {"20_summaries/機械学習.md": "x"})
+    assert not (tmp_path / "id1").exists()
+
+
 def test_list_and_set_status(tmp_path: Path):
     write_proposal(tmp_path, _proposal("20260914-120000_a"), {"20_summaries/機械学習.md": "x", "40_concepts/教師あり学習.md": "y"})
     write_proposal(tmp_path, _proposal("20260914-110000_b"), {"20_summaries/機械学習.md": "x", "40_concepts/教師あり学習.md": "y"})

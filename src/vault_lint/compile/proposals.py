@@ -20,6 +20,11 @@ def _subdir(page: PageDraft) -> str:
 
 
 def write_proposal(proposals_dir: Path, proposal: Proposal, rendered: dict[str, str]) -> Path:
+    seen: set[str] = set()
+    for page in proposal.pages:
+        if page.target_rel in seen:
+            raise ValueError(f"複数のページが同じファイルになります: {page.target_rel}")
+        seen.add(page.target_rel)
     d = Path(proposals_dir) / proposal.id
     if d.exists():
         raise FileExistsError(f"提案が既に存在します: {proposal.id}")

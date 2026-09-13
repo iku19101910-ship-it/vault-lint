@@ -88,4 +88,9 @@ def parse_response(data: dict, source_rel: str, paragraph_count: int, vault: Vau
                 is_append=is_append,
             )
         )
+    seen: set[str] = set()
+    for d in drafts:
+        if d.target_rel in seen:
+            raise ValueError(f"複数のページが同じファイルになります: {d.target_rel}")
+        seen.add(d.target_rel)
     return drafts

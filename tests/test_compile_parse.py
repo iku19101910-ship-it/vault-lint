@@ -60,6 +60,19 @@ def test_parse_existing_rel_that_does_not_exist_becomes_new_page():
     assert drafts[1].is_append is True  # 同名ページが実在するので追記になる
 
 
+def test_parse_rejects_duplicate_target_rel_within_response():
+    v = Vault(FIXTURE)
+    bad = _ok()
+    bad["pages"][0]["kind"] = "concept"
+    bad["pages"][0]["title"] = "A/B"
+    bad["pages"][0]["existing_rel"] = None
+    bad["pages"][1]["kind"] = "concept"
+    bad["pages"][1]["title"] = "A_B"
+    bad["pages"][1]["existing_rel"] = None
+    with pytest.raises(ValueError, match="同じファイルになります"):
+        parse_response(bad, "10_sources/機械学習.md", 3, v)
+
+
 def test_sanitize_filename():
     assert sanitize_filename('a/b\\c:d*e?f"g<h>i|j') == "a_b_c_d_e_f_g_h_i_j"
     assert sanitize_filename("  空白  ") == "空白"
