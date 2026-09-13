@@ -130,6 +130,9 @@ def main(argv: list[str] | None = None) -> int:
     except (FileNotFoundError, FileExistsError, PermissionError, ValueError, OSError, ConfigError) as e:
         print(f"エラー: {e}", file=sys.stderr)
         return 2
+    except Exception as e:
+        print(f"予期しないエラー: {type(e).__name__}: {e}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

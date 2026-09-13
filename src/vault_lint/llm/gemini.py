@@ -22,16 +22,22 @@ class GeminiProvider:
         self._embed_model = embed_model
 
     def generate(self, prompt: str, schema: dict) -> dict:
-        resp = self._client.models.generate_content(
-            model=self._model,
-            contents=prompt,
-            config={"response_mime_type": "application/json", "response_schema": schema},
-        )
+        try:
+            resp = self._client.models.generate_content(
+                model=self._model,
+                contents=prompt,
+                config={"response_mime_type": "application/json", "response_schema": schema},
+            )
+        except Exception as e:
+            raise RuntimeError(f"Gemini API 呼び出しに失敗しました: {type(e).__name__}: {e}") from e
         try:
             return json.loads(resp.text)
         except (TypeError, json.JSONDecodeError) as e:
             raise ValueError(f"Gemini の応答が JSON ではありません: {resp.text!r}") from e
 
     def embed(self, texts: list[str]) -> list[list[float]]:
-        resp = self._client.models.embed_content(model=self._embed_model, contents=texts)
+        try:
+            resp = self._client.models.embed_content(model=self._embed_model, contents=texts)
+        except Exception as e:
+            raise RuntimeError(f"Gemini API 呼び出しに失敗しました: {type(e).__name__}: {e}") from e
         return [list(e.values) for e in resp.embeddings]

@@ -79,6 +79,19 @@ def test_approve_unknown_id_exits_2(vault: Path, tmp_path: Path, capsys):
     assert code == 2 and "見つかりません" in capsys.readouterr().err
 
 
+def test_unexpected_provider_error_does_not_escape_as_traceback(vault: Path, tmp_path: Path, capsys, monkeypatch):
+    def boom(name):
+        raise KeyError("boom")
+
+    monkeypatch.setattr(cli, "get_provider", boom)
+    code = cli.main(_args(tmp_path, "compile", "--vault", str(vault), "--provider", "fake",
+                          "--state", str(tmp_path / "state.json")))
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "KeyError" in err
+    assert "予期しないエラー" in err
+
+
 def test_env_file_is_loaded(tmp_path: Path, monkeypatch, capsys):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     env = tmp_path / "custom.env"
