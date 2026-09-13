@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+from itertools import combinations
+from pathlib import Path
+
+from vault_lint.models import LintFinding, Note
+from vault_lint.vault.links import CITATION_RE, extract_wikilinks
+from vault_lint.vault.repo import Vault
+
+
+def _norm(s: str) -> str:
+    return "".join(s.lower().split())
+
+
+def _names(note: Note) -> set[str]:
+    names = {_norm(Path(note.rel).stem)}
+    aliases = note.frontmatter.get("aliases") or []
+    if isinstance(aliases, str):
+        aliases = [aliases]
+    names.update(_norm(str(a)) for a in aliases)
+    return names
+
+
+def _find_orphans(vault: Vault, all_notes: list[Note]) -> list[LintFinding]:
+    inlinks: dict[str, int] = {}
+    for note in all_notes:
+        for target in extract_wikilinks(note.body):
+            rel = vault.resolve_link(target)
+            if rel and rel != note.rel:
+                inlinks[rel] = inlinks.get(rel, 0) + 1
+    return [
+        LintFinding("orphan", n.rel, 0, Path(n.rel).stem, "どのノートからもリンクされていません")
+        for n in vault.iter_notes()
+        if inlinks.get(n.rel, 0) == 0
+    ]
+
+
+def _find_broken_links(vault: Vault, notes: list[Note]) -> list[LintFinding]:
+    findings = []
+    for note in notes:
+        for i, line in enumerate(note.body.split("\n")):
+            without_citations = CITATION_RE.sub("", line)
+            for target in extract_wikilinks(without_citations):
+                if vault.resolve_link(target) is None:
+                    findings.append(
+                        LintFinding("broken_link", note.rel, note.body_offset + i, line.strip(), f"リンク先が見つかりません: {target}")
+                    )
+    return findings
+
+
+def _find_duplicates(notes: list[Note]) -> list[LintFinding]:
+    findings = []
+    for a, b in combinations(notes, 2):
+        shared = _names(a) & _names(b)
+        if shared:
+            findings.append(
+                LintFinding("duplicate", a.rel, 0, ", ".join(sorted(shared)), b.rel)
+            )
+    return findings
+
+
+def check_structure(vault: Vault) -> list[LintFinding]:
+    all_notes = vault.iter_notes(folders=None)
+    lint_notes = vault.iter_notes()
+    return (
+        _find_orphans(vault, all_notes)
+        + _find_broken_links(vault, lint_notes)
+        + _find_duplicates(lint_notes)
+    )
