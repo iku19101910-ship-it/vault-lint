@@ -46,11 +46,20 @@ def score(pred: list[str], gold: list[str], positive: str = "unsupported") -> Me
 
 
 def best_threshold(scores: list[float], gold: list[str], candidates: list[float] | None = None) -> tuple[float, Metrics]:
-    candidates = candidates or [round(0.50 + 0.05 * i, 2) for i in range(10)]
-    best_t, best_m = candidates[0], Metrics(0, 0, 0, 0)
-    for t in candidates:
+    if candidates is None:
+        candidates = [round(0.50 + 0.05 * i, 2) for i in range(10)]
+    if not candidates:
+        raise ValueError("candidates が空です")
+    ordered = sorted(candidates)
+
+    def _metrics_at(t: float) -> Metrics:
         pred = ["unsupported" if s < t else "supported" for s in scores]
-        m = score(pred, gold)
+        return score(pred, gold)
+
+    best_t = ordered[0]
+    best_m = _metrics_at(best_t)
+    for t in ordered[1:]:
+        m = _metrics_at(t)
         if m.f1 > best_m.f1:
             best_t, best_m = t, m
     return best_t, best_m

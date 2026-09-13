@@ -85,7 +85,8 @@ def perturb(rows: list[LabelRow], vault: Vault, seed: int, ratio: float = 1.0) -
     chosen = rng.sample(originals, k=min(len(originals), round(len(originals) * ratio)))
     out: list[LabelRow] = []
     for i, row in enumerate(chosen):
-        order = PERTURBATIONS[i % 3:] + PERTURBATIONS[: i % 3]
+        primary = PERTURBATIONS[i % 3]
+        order = (primary, *[k for k in PERTURBATIONS if k != primary])
         result = None
         used = None
         for kind in order:
@@ -104,14 +105,40 @@ def perturb(rows: list[LabelRow], vault: Vault, seed: int, ratio: float = 1.0) -
     return out
 
 
+def _dedupe(rows: list[LabelRow]) -> list[LabelRow]:
+    seen: set[tuple[str, str, int]] = set()
+    out: list[LabelRow] = []
+    for r in rows:
+        key = (r.text, r.source_rel, r.paragraph)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(r)
+    return out
+
+
+def _base_id(row: LabelRow) -> str:
+    return row.id.removesuffix("-p")
+
+
 def split_rows(rows: list[LabelRow], seed: int) -> tuple[list[LabelRow], list[LabelRow]]:
     rng = random.Random(seed)
+    deduped = _dedupe(rows)
+    groups: dict[str, list[LabelRow]] = {}
+    for r in deduped:
+        groups.setdefault(_base_id(r), []).append(r)
+
+    def group_origin(members: list[LabelRow]) -> str:
+        return "perturbed" if any(r.origin == "perturbed" for r in members) else "original"
+
     tune: list[LabelRow] = []
     test: list[LabelRow] = []
     for origin in ("original", "perturbed"):
-        group = sorted((r for r in rows if r.origin == origin), key=lambda r: r.id)
-        rng.shuffle(group)
-        half = len(group) // 2
-        tune.extend(group[:half])
-        test.extend(group[half:])
+        group_ids = sorted((gid for gid, members in groups.items() if group_origin(members) == origin))
+        rng.shuffle(group_ids)
+        half = len(group_ids) // 2
+        for gid in group_ids[:half]:
+            tune.extend(groups[gid])
+        for gid in group_ids[half:]:
+            test.extend(groups[gid])
     return tune, test
