@@ -27,7 +27,7 @@ RESPONSE_SCHEMA: dict = {
                 "properties": {
                     **_PAGE_COMMON,
                     "kind": {"type": "string", "enum": ["entity", "concept"]},
-                    "existing_rel": {"type": ["string", "null"]},
+                    "existing_rel": {"type": "string", "nullable": True},
                 },
                 "required": [*_PAGE_COMMON, "kind", "existing_rel"],
             },
