@@ -8,6 +8,9 @@ from vault_lint.vault.links import CITATION_RE, extract_wikilinks
 from vault_lint.vault.repo import Vault
 
 
+_DUPLICATE_STOPLIST = {"readme", "index", "moc"}
+
+
 def _norm(s: str) -> str:
     return "".join(s.lower().split())
 
@@ -18,7 +21,7 @@ def _names(note: Note) -> set[str]:
     if isinstance(aliases, str):
         aliases = [aliases]
     names.update(_norm(str(a)) for a in aliases)
-    return names
+    return {n for n in names if n and n not in _DUPLICATE_STOPLIST}
 
 
 def _find_orphans(vault: Vault, all_notes: list[Note]) -> list[LintFinding]:

@@ -16,6 +16,13 @@ def test_broken_link_inside_fenced_code_block_is_not_reported():
     assert broken == []
 
 
+def test_stoplisted_names_are_not_reported_as_duplicates():
+    findings = check_structure(Vault(VAULT_EDGE))
+    duplicates = _by_kind(findings, "duplicate")
+    pairs = [{f.note_rel, f.detail} for f in duplicates]
+    assert {"20_summaries/README.md", "40_concepts/README.md"} not in pairs
+
+
 def test_ambiguous_link_target_is_reported_with_candidates():
     findings = check_structure(Vault(VAULT_EDGE))
     ambiguous = _by_kind(findings, "ambiguous_link")
