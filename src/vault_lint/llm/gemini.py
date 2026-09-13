@@ -13,9 +13,9 @@ class GeminiProvider:
         model: str = "gemini-2.5-flash",
         embed_model: str = "gemini-embedding-001",
     ) -> None:
-        key = api_key or os.environ.get("GEMINI_API_KEY")
+        key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         if not key:
-            raise ConfigError("環境変数 GEMINI_API_KEY が設定されていません")
+            raise ConfigError("環境変数 GEMINI_API_KEY（または GOOGLE_API_KEY）が設定されていません")
         from google import genai  # 遅延importで、キー無しでも他機能を使えるようにする
         self._client = genai.Client(api_key=key)
         self._model = model

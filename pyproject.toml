@@ -5,6 +5,7 @@ description = "Obsidian Vault の健全性を点検し、根拠のない文を�
 requires-python = ">=3.13"
 dependencies = [
     "pyyaml>=6.0",
+    "python-dotenv>=1.0",
 ]
 
 [project.optional-dependencies]
