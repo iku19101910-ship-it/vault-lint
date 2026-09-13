@@ -80,6 +80,25 @@ def test_approve_aborts_when_target_changed_and_writes_nothing(tmp_path: Path):
     assert load_proposal(tmp_path / "proposals", pid).status == "pending"
 
 
+def test_approve_aborts_when_source_changed_and_writes_nothing(tmp_path: Path):
+    vault, pid = _setup(tmp_path)
+    (vault / "10_sources" / "機械学習.md").write_text("書き換えた資料\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="資料が変わりました"):
+        approve(vault, tmp_path / "proposals", pid, tmp_path / "state.json", tmp_path / "decisions.jsonl", date="2026-09-14")
+    assert not (vault / "20_summaries" / "機械学習.md").exists()
+    assert not (vault / "40_concepts" / "教師あり学習.md").read_text(encoding="utf-8").endswith("正解ラベルを使う。\n")
+    assert load_proposal(tmp_path / "proposals", pid).status == "pending"
+
+
+def test_approve_aborts_when_source_missing_and_writes_nothing(tmp_path: Path):
+    vault, pid = _setup(tmp_path)
+    (vault / "10_sources" / "機械学習.md").unlink()
+    with pytest.raises(ValueError, match="資料が変わりました"):
+        approve(vault, tmp_path / "proposals", pid, tmp_path / "state.json", tmp_path / "decisions.jsonl", date="2026-09-14")
+    assert not (vault / "20_summaries" / "機械学習.md").exists()
+    assert load_proposal(tmp_path / "proposals", pid).status == "pending"
+
+
 def test_approve_twice_is_rejected(tmp_path: Path):
     vault, pid = _setup(tmp_path)
     approve(vault, tmp_path / "proposals", pid, tmp_path / "state.json", tmp_path / "decisions.jsonl", date="2026-09-14")

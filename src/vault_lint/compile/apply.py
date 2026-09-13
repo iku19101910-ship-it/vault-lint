@@ -57,6 +57,9 @@ def _record_decision(decisions_path: Path, proposal: Proposal, decision: str, re
 
 
 def _check_unchanged(vault: Vault, proposal: Proposal) -> None:
+    source_path = vault.root / proposal.source_rel
+    if not source_path.is_file() or file_hash(source_path) != proposal.source_hash:
+        raise ValueError(f"提案作成後に資料が変わりました: {proposal.source_rel}")
     for page in proposal.pages:
         path = vault.root / page.target_rel
         if page.is_append:
