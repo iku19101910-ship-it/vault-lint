@@ -20,6 +20,22 @@ def test_render_sentences_one_per_line_with_citations():
     ]
 
 
+def test_render_sentences_uses_full_source_path_for_nested_source():
+    s = render_sentences(_draft().sentences, "10_sources/2026/機械学習.md")
+    assert s.split("\n") == [
+        "正解ラベルを使う。[[10_sources/2026/機械学習#p2]]",
+        "回帰と分類がある。[[10_sources/2026/機械学習#p2]][[10_sources/2026/機械学習#p3]]",
+    ]
+
+
+def test_render_new_page_sources_entry_uses_full_source_path_for_nested_source():
+    page = render_new_page(_draft(), "10_sources/2026/機械学習.md", "2026-09-14")
+    fm, body, offset = split_frontmatter(page)
+    assert fm["sources"] == ["[[10_sources/2026/機械学習]]"]
+    # append heading and proposal-id style naming still use the stem only
+    assert body.startswith("# 教師あり学習\n")
+
+
 def test_render_new_page_has_schema_frontmatter_and_is_lint_clean():
     page = render_new_page(_draft(), "10_sources/機械学習.md", "2026-09-14")
     fm, body, offset = split_frontmatter(page)

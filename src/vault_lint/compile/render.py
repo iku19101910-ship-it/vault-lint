@@ -11,11 +11,17 @@ def _source_stem(source_rel: str) -> str:
     return Path(source_rel).stem
 
 
+def _source_link(source_rel: str) -> str:
+    """引用に使う資料へのリンク先。source_rel から拡張子 .md を外しただけの完全なパス
+    （stemだけだとネストした資料（例: 10_sources/2026/x.md）の出典が壊れるため）。"""
+    return source_rel[:-3] if source_rel.endswith(".md") else source_rel
+
+
 def render_sentences(sentences: tuple[CitedSentence, ...], source_rel: str) -> str:
-    stem = _source_stem(source_rel)
+    link = _source_link(source_rel)
     lines = []
     for s in sentences:
-        marks = "".join(f"[[10_sources/{stem}#p{n}]]" for n in s.paragraphs)
+        marks = "".join(f"[[{link}#p{n}]]" for n in s.paragraphs)
         lines.append(f"{s.text}{marks}")
     return "\n".join(lines)
 
@@ -26,7 +32,7 @@ def render_new_page(draft: PageDraft, source_rel: str, date: str) -> str:
         "status": "draft",
         "created": date,
         "updated": date,
-        "sources": [f"[[10_sources/{_source_stem(source_rel)}]]"],
+        "sources": [f"[[{_source_link(source_rel)}]]"],
         "tags": [],
     }
     if draft.aliases:
