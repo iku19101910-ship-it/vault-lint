@@ -186,6 +186,24 @@ GEMINI_API_KEY=xxxxxxxx
 
 本リポジトリの `data/eval/` に含まれる Wikipedia 由来の資料は CC BY-SA 4.0 です。各ファイルの frontmatter に出典 URL があります。
 
+## 画面（Streamlit）
+
+lint / eval の報告や提案を、コマンドラインの代わりに画面で確認・操作できる。
+
+```bash
+.venv/Scripts/python -m pip install -e ".[ui]"
+vault-lint ui --vault <path> [--reports DIR] [--proposals DIR] [--state FILE] [--decisions FILE] [--port 8501]
+```
+
+ブラウザで `http://localhost:8501` が開き、4つのタブが表示される。
+
+- **推移**: lint 報告の `uncited` / `unsupported` / `broken_citation` / `verify_error` の件数を日付ごとに折れ線で表示する
+- **警告**: 最新の lint 報告の指摘を種別・ノート名で絞り込んで一覧できる。各行を開くと detail と、出典があれば出典段落の本文が並ぶ
+- **提案**: 保留中の提案を一覧し、各ページの内容を確認できる。「承認」ボタンで vault に書き込み、理由を添えて「却下」ボタンで却下できる（コマンドラインの `approve` / `reject` と同じ処理）
+- **評価**: 最新の eval 報告の方式ごとの指標（precision / recall / F1 / 呼び出し回数など）を表で確認できる
+
+`streamlit` がインストールされていない環境で `vault-lint ui` を実行するとエラーになる（`pip install -e ".[ui]"` を促すメッセージが出る）。
+
 ## 開発
 
 ```bash
@@ -194,7 +212,7 @@ python -m venv .venv
 .venv/Scripts/python -m pytest -q
 ```
 
-カバレッジは `pytest.ini_options` の `addopts` で `--cov=vault_lint --cov-fail-under=80` を強制している（LLM実装ファイル `llm/gemini.py` はカバレッジ集計から除外）。
+カバレッジは `pytest.ini_options` の `addopts` で `--cov=vault_lint --cov-fail-under=80` を強制している（LLM実装ファイル `llm/gemini.py` と画面本体 `ui/app.py` はカバレッジ集計から除外）。
 
 ## ロードマップ
 

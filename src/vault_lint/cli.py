@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
+import os
+import subprocess
 import sys
 from datetime import date as _date
 from pathlib import Path
@@ -108,6 +111,14 @@ def _build_parser() -> argparse.ArgumentParser:
     evr.add_argument("--out", type=Path, default=Path("reports"))
     evr.add_argument("--env-file", type=Path, default=None)
     evr.add_argument("--date", default=None, type=_date_type)
+
+    ui = sub.add_parser("ui", help="Streamlit 画面を起動する")
+    ui.add_argument("--vault", required=True, type=Path)
+    ui.add_argument("--reports", type=Path, default=Path("reports"))
+    ui.add_argument("--proposals", type=Path, default=_DEFAULT_PROPOSALS)
+    ui.add_argument("--state", type=Path, default=_DEFAULT_STATE)
+    ui.add_argument("--decisions", type=Path, default=_DEFAULT_DECISIONS)
+    ui.add_argument("--port", type=int, default=8501)
     return p
 
 
@@ -212,8 +223,28 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     return _EVAL_COMMANDS[args.eval_command](args)
 
 
+def _streamlit_available() -> bool:
+    return importlib.util.find_spec("streamlit") is not None
+
+
+def _cmd_ui(args: argparse.Namespace) -> int:
+    if not _streamlit_available():
+        raise ConfigError("streamlit がインストールされていません（pip install 'vault-lint[ui]'）")
+    app = Path(__file__).resolve().parent / "ui" / "app.py"
+    env = {
+        **os.environ,
+        "VAULT_LINT_VAULT": str(args.vault),
+        "VAULT_LINT_REPORTS": str(args.reports),
+        "VAULT_LINT_PROPOSALS": str(args.proposals),
+        "VAULT_LINT_STATE": str(args.state),
+        "VAULT_LINT_DECISIONS": str(args.decisions),
+    }
+    cmd = [sys.executable, "-m", "streamlit", "run", str(app), "--server.port", str(args.port)]
+    return subprocess.run(cmd, env=env).returncode
+
+
 _COMMANDS = {"lint": _cmd_lint, "compile": _cmd_compile, "proposals": _cmd_proposals,
-             "approve": _cmd_approve, "reject": _cmd_reject, "eval": _cmd_eval}
+             "approve": _cmd_approve, "reject": _cmd_reject, "eval": _cmd_eval, "ui": _cmd_ui}
 
 
 def main(argv: list[str] | None = None) -> int:
