@@ -184,6 +184,14 @@ GEMINI_API_KEY=xxxxxxxx
 
 `--env-file` を指定しない場合はカレントディレクトリの `.env` を（存在すれば）自動で読み込む。すでに環境変数が設定されている場合、`.env` の値でそれを上書きしない。
 
+
+### モデルの切り替え
+
+既定は生成 `gemini-3.6-flash`、埋め込み `gemini-embedding-001` です。無料枠の日次上限を避けたいときは環境変数で切り替えられます（`.env` に書いても可）。
+
+    VAULT_LINT_MODEL=gemini-3.5-flash-lite
+    VAULT_LINT_EMBED_MODEL=gemini-embedding-001
+
 ## 評価（eval）
 
 `lint --verify` の照合精度（embedding / llm / both）を、正解データを使って計測する。

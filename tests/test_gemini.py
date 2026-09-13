@@ -144,3 +144,19 @@ def test_non_rate_limit_error_does_not_retry(monkeypatch):
     with pytest.raises(RuntimeError, match="Gemini API 呼び出しに失敗しました"):
         provider.generate("prompt", {})
     assert sleeps == []
+
+
+def test_model_defaults_and_env_override(monkeypatch):
+    _install_fake_genai(monkeypatch)
+    from vault_lint.llm import gemini as g
+    monkeypatch.delenv("VAULT_LINT_MODEL", raising=False)
+    monkeypatch.delenv("VAULT_LINT_EMBED_MODEL", raising=False)
+    p = g.GeminiProvider(api_key="AIza-dummy-key-for-test")
+    assert p._model == g.DEFAULT_MODEL == "gemini-3.6-flash"
+    assert p._embed_model == g.DEFAULT_EMBED_MODEL == "gemini-embedding-001"
+    monkeypatch.setenv("VAULT_LINT_MODEL", "gemini-3.5-flash-lite")
+    monkeypatch.setenv("VAULT_LINT_EMBED_MODEL", "gemini-embedding-2")
+    p = g.GeminiProvider(api_key="AIza-dummy-key-for-test")
+    assert p._model == "gemini-3.5-flash-lite" and p._embed_model == "gemini-embedding-2"
+    p = g.GeminiProvider(api_key="AIza-dummy-key-for-test", model="x", embed_model="y")
+    assert p._model == "x" and p._embed_model == "y"
