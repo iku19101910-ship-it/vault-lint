@@ -53,3 +53,35 @@ def test_mid_line_ordered_list_marker_is_not_a_sentence():
     body = "手順は次だ。1. まず測る。\n"
     s = split_sentences(body, body_offset=1)
     assert [x.text for x in s] == ["手順は次だ。", "まず測る。"]
+
+
+def test_does_not_split_inside_japanese_quotes():
+    body = "彼は「これは正しい。」と言った。\n"
+    s = split_sentences(body, body_offset=1)
+    assert [x.text for x in s] == ["彼は「これは正しい。」と言った。"]
+
+
+def test_does_not_split_inside_japanese_quotes_with_trailing_citation():
+    body = "彼は「これでいいのか？」と尋ねた。[[10_sources/s#p1]]\n"
+    s = split_sentences(body, body_offset=1)
+    assert len(s) == 1
+    assert s[0].text == "彼は「これでいいのか？」と尋ねた。"
+    assert s[0].citations[0].paragraph == 1
+
+
+def test_splits_between_separate_quoted_sentences():
+    body = "『Aである。』と『Bである。』を比較した。次の文。\n"
+    s = split_sentences(body, body_offset=1)
+    assert [x.text for x in s] == ["『Aである。』と『Bである。』を比較した。", "次の文。"]
+
+
+def test_does_not_split_inside_japanese_parens():
+    body = "注（詳細は後述。）を付けた。\n"
+    s = split_sentences(body, body_offset=1)
+    assert [x.text for x in s] == ["注（詳細は後述。）を付けた。"]
+
+
+def test_unmatched_opener_does_not_mask():
+    body = "「開いたまま。次の文。\n"
+    s = split_sentences(body, body_offset=1)
+    assert [x.text for x in s] == ["「開いたまま。", "次の文。"]
