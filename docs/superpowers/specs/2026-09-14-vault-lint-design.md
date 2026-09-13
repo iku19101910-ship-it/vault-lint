@@ -73,7 +73,7 @@ vault-lint/
 - `provider.py`: `generate(prompt, schema) -> dict` と `embed(texts) -> list[vector]` の2つだけを公開
 - `gemini.py`: 上記の実装。APIキーは環境変数 `GEMINI_API_KEY` から読む。起動時に未設定なら明示的に失敗する
 - 構造化出力はJSONスキーマで受け、検証してから使う
-- 埋め込みはChromaにキャッシュし、同じ文を二度計算しない
+- 埋め込みは sqlite（`reports/embed_cache.sqlite`）にキャッシュし、同じ文を二度計算しない。Chroma は使わない（依存を増やさず決定的にするため）
 
 ### 4.3 compile
 
