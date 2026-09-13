@@ -46,6 +46,18 @@ def test_update_index_replaces_placeholder_and_appends_and_is_idempotent():
     assert t.rstrip().endswith("## Entities\n\n- [[30_entities/人]] — 人")
 
 
+def test_update_index_recognizes_aliased_link_as_duplicate():
+    text = "# Index\n\n## Concepts\n\n- [[40_concepts/新規|表示名]] — 説明\n"
+    t = update_index(text, "concept", "40_concepts/新規.md", "説明")
+    assert t == text  # 別名付きリンクが既にあるので追加しない
+
+
+def test_update_index_omits_dash_suffix_when_summary_line_empty():
+    t = update_index(INDEX, "concept", "40_concepts/新規.md", "")
+    assert "- [[40_concepts/新規]]\n" in t
+    assert "- [[40_concepts/新規]] —" not in t
+
+
 def test_append_log():
     t = append_log("# Log\n", "2026-09-14", "id1", ["a.md", "b.md"])
     assert t.endswith("\n## 2026-09-14 | compile approve id1\n\n- a.md\n- b.md\n")
