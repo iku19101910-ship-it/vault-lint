@@ -1,0 +1,54 @@
+from pathlib import Path
+
+import pytest
+
+from vault_lint.vault.repo import Vault
+
+FIXTURE = Path(__file__).parent / "fixtures" / "vault"
+
+
+def test_iter_notes_default_folders_and_sorted():
+    v = Vault(FIXTURE)
+    rels = [n.rel for n in v.iter_notes()]
+    assert rels == [
+        "20_summaries/機械学習の概要.md",
+        "40_concepts/Supervised Learning.md",
+        "40_concepts/教師あり学習.md",
+        "40_concepts/教師なし学習.md",
+    ]
+
+
+def test_iter_notes_all_includes_sources_and_system():
+    v = Vault(FIXTURE)
+    rels = [n.rel for n in v.iter_notes(folders=None)]
+    assert "10_sources/機械学習.md" in rels
+    assert "90_system/index.md" in rels
+
+
+def test_read_note_has_frontmatter_body_and_offset():
+    n = Vault(FIXTURE).read_note("20_summaries/機械学習の概要.md")
+    assert n.frontmatter["type"] == "summary"
+    assert n.body.startswith("# 機械学習の概要")
+    assert n.body_offset == 5
+
+
+def test_resolve_link_by_rel_and_by_basename():
+    v = Vault(FIXTURE)
+    assert v.resolve_link("40_concepts/教師あり学習") == "40_concepts/教師あり学習.md"
+    assert v.resolve_link("教師あり学習") == "40_concepts/教師あり学習.md"
+    assert v.resolve_link("40_concepts/存在しない概念") is None
+
+
+def test_source_paragraphs_and_missing_source():
+    v = Vault(FIXTURE)
+    assert len(v.source_paragraphs("10_sources/機械学習.md")) == 3
+    with pytest.raises(FileNotFoundError):
+        v.source_paragraphs("10_sources/ない.md")
+
+
+def test_write_note_refuses_sources(tmp_path: Path):
+    v = Vault(tmp_path)
+    with pytest.raises(PermissionError):
+        v.write_note("10_sources/x.md", "text")
+    v.write_note("20_summaries/x.md", "text")
+    assert (tmp_path / "20_summaries" / "x.md").read_text(encoding="utf-8") == "text"
