@@ -10,9 +10,13 @@ from vault_lint.compile.apply import approve as _approve
 from vault_lint.compile.apply import reject as _reject
 from vault_lint.compile.proposals import list_proposals
 from vault_lint.compile.runner import run_compile
+from vault_lint.eval.labels import extract_candidates, perturb, read_labels, write_labels
+from vault_lint.eval.runner import render_eval_markdown, run_eval
+from vault_lint.eval.wikipedia import fetch_category, urlopen_json
 from vault_lint.lint.runner import run_lint
 from vault_lint.lint.verify import DEFAULT_THRESHOLD
 from vault_lint.llm.provider import ConfigError, get_provider
+from vault_lint.vault.repo import Vault
 
 _ALL_KINDS = ("uncited", "unsupported", "broken_citation", "broken_link", "ambiguous_link", "verify_error",
               "orphan", "duplicate", "parse_error", "supported", "cited")
@@ -74,6 +78,36 @@ def _build_parser() -> argparse.ArgumentParser:
     rj.add_argument("--proposals", type=Path, default=_DEFAULT_PROPOSALS)
     rj.add_argument("--decisions", type=Path, default=_DEFAULT_DECISIONS)
     rj.add_argument("--reason", required=True)
+
+    ev = sub.add_parser("eval", help="評価データの作成・実行")
+    ev_sub = ev.add_subparsers(dest="eval_command", required=True)
+
+    evf = ev_sub.add_parser("fetch", help="Wikipedia からカテゴリ記事を取得する")
+    evf.add_argument("--category", required=True)
+    evf.add_argument("--limit", type=int, default=100)
+    evf.add_argument("--out", required=True, type=Path)
+    evf.add_argument("--date", default=None, type=_date_type)
+
+    evc = ev_sub.add_parser("candidates", help="vault から正解候補を抽出する")
+    evc.add_argument("--vault", required=True, type=Path)
+    evc.add_argument("--out", required=True, type=Path)
+    evc.add_argument("--force", action="store_true")
+
+    evp = ev_sub.add_parser("perturb", help="正解候補に摂動を加える")
+    evp.add_argument("--vault", required=True, type=Path)
+    evp.add_argument("--labels", required=True, type=Path)
+    evp.add_argument("--seed", type=int, default=1)
+    evp.add_argument("--ratio", type=float, default=1.0)
+
+    evr = ev_sub.add_parser("run", help="評価を実行する")
+    evr.add_argument("--vault", required=True, type=Path)
+    evr.add_argument("--labels", required=True, type=Path)
+    evr.add_argument("--methods", default="embedding,llm,both")
+    evr.add_argument("--seed", type=int, default=1)
+    evr.add_argument("--provider", default="gemini", choices=("gemini", "fake"))
+    evr.add_argument("--out", type=Path, default=Path("reports"))
+    evr.add_argument("--env-file", type=Path, default=None)
+    evr.add_argument("--date", default=None, type=_date_type)
     return p
 
 
@@ -135,8 +169,51 @@ def _cmd_reject(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_eval_fetch(args: argparse.Namespace) -> int:
+    written = fetch_category(args.category, args.limit, args.out, args.date or _date.today().isoformat(), fetch=urlopen_json)
+    print(f"取得: {len(written)}")
+    return 0
+
+
+def _cmd_eval_candidates(args: argparse.Namespace) -> int:
+    if args.out.exists() and not args.force:
+        raise FileExistsError(f"既に存在します（--force で上書き）: {args.out}")
+    rows = extract_candidates(Vault(args.vault))
+    write_labels(args.out, rows)
+    print(f"候補: {len(rows)}")
+    return 0
+
+
+def _cmd_eval_perturb(args: argparse.Namespace) -> int:
+    rows = read_labels(args.labels)
+    if any(r.origin == "perturbed" for r in rows):
+        raise ValueError("既に摂動済みの行があります")
+    added = perturb(rows, Vault(args.vault), seed=args.seed, ratio=args.ratio)
+    write_labels(args.labels, rows + added)
+    print(f"摂動: {len(added)}")
+    return 0
+
+
+def _cmd_eval_run(args: argparse.Namespace) -> int:
+    _load_env(args.env_file)
+    provider = get_provider(args.provider)
+    methods = tuple(m.strip() for m in args.methods.split(",") if m.strip())
+    rep = run_eval(args.vault, args.labels, provider, methods, seed=args.seed,
+                   embed_cache_path=args.out / "embed_cache.sqlite", out_dir=args.out, date=args.date)
+    print(render_eval_markdown(rep))
+    return 0
+
+
+_EVAL_COMMANDS = {"fetch": _cmd_eval_fetch, "candidates": _cmd_eval_candidates,
+                   "perturb": _cmd_eval_perturb, "run": _cmd_eval_run}
+
+
+def _cmd_eval(args: argparse.Namespace) -> int:
+    return _EVAL_COMMANDS[args.eval_command](args)
+
+
 _COMMANDS = {"lint": _cmd_lint, "compile": _cmd_compile, "proposals": _cmd_proposals,
-             "approve": _cmd_approve, "reject": _cmd_reject}
+             "approve": _cmd_approve, "reject": _cmd_reject, "eval": _cmd_eval}
 
 
 def main(argv: list[str] | None = None) -> int:

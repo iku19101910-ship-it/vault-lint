@@ -171,6 +171,21 @@ GEMINI_API_KEY=xxxxxxxx
 
 `--env-file` を指定しない場合はカレントディレクトリの `.env` を（存在すれば）自動で読み込む。すでに環境変数が設定されている場合、`.env` の値でそれを上書きしない。
 
+## 評価（eval）
+
+`lint --verify` の照合精度（embedding / llm / both）を、正解データを使って計測する。
+
+1. `vault-lint eval fetch --category <カテゴリ名> --limit <件数> --out data/eval/vault` … Wikipedia から記事を取得して `10_sources/` に書き込む
+2. `vault-lint compile --vault data/eval/vault ...` → `vault-lint approve <id> --vault data/eval/vault ...` … 取得した資料から要約（`20_summaries/`）を作る
+3. `vault-lint eval candidates --vault data/eval/vault --out data/eval/labels.jsonl` … 出典印付きの文から正解候補（`supported`）を抽出する
+4. `vault-lint eval perturb --vault data/eval/vault --labels data/eval/labels.jsonl [--seed 1] [--ratio 1.0]` … 一部の候補に摂動（段落ずらし・数値変更・別文への差し替え）を加え、`unsupported` 行として追加する
+5. 追加された行を人手で確認し、正しく判定できていれば `labels.jsonl` の各行の `human_checked` を `true` にする
+6. `vault-lint eval run --vault data/eval/vault --labels data/eval/labels.jsonl [--methods embedding,llm,both] [--seed 1] [--provider gemini|fake] [--out reports]` … 正解データを tune/test に分割し、embedding 方式は tune で閾値を選び、test で precision / recall / F1 / LLM 呼び出し回数などを `reports/eval_<date>.md` と `.json` に書き出す
+
+### ライセンス表記
+
+本リポジトリの `data/eval/` に含まれる Wikipedia 由来の資料は CC BY-SA 4.0 です。各ファイルの frontmatter に出典 URL があります。
+
 ## 開発
 
 ```bash
