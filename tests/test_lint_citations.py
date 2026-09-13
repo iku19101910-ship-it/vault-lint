@@ -31,3 +31,14 @@ def test_missing_source_file_is_broken_citation(tmp_path: Path):
     f = classify_citations(v, v.read_note("20_summaries/a.md"))
     assert f[0].kind == "broken_citation"
     assert "ない.md" in f[0].detail
+
+
+def test_source_with_unterminated_fence_is_broken_citation(tmp_path: Path):
+    (tmp_path / "10_sources").mkdir()
+    (tmp_path / "20_summaries").mkdir()
+    (tmp_path / "10_sources" / "s.md").write_text("p\n```\ncode\n", encoding="utf-8")
+    (tmp_path / "20_summaries" / "a.md").write_text("文。[[10_sources/s#p1]]\n", encoding="utf-8")
+    v = Vault(tmp_path)
+    f = classify_citations(v, v.read_note("20_summaries/a.md"))
+    assert f[0].kind == "broken_citation"
+    assert "閉じていません" in f[0].detail

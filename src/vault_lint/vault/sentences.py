@@ -11,16 +11,52 @@ _TRAILING_CITATION = re.compile(r"\s*" + CITATION_RE.pattern)
 _PREFIX = re.compile(r"^(?:[-*]\s+|\d+\.\s+|>\s+)+")
 _WIKILINK_SPAN = re.compile(r"\[\[[^\]]*\]\]")
 _NO_CONTENT = re.compile(r"^[\d.\s]*$")
-_MASK_CHAR = "\ue000"  # 私用領域の文字。[[...]] の内容を同じ長さで覆い隠す
+_MASK_CHAR = ""  # private-use char used as same-length filler for masked spans
+
+_QUOTE_PAIRS = (
+    ("「", "」"),
+    ("『", "』"),
+    ("（", "）"),
+    ("(", ")"),
+    ('"', '"'),
+    ("［", "］"),
+)
 
 
 def _mask_wikilinks(line: str) -> str:
-    """[[...]] の中身を同じ長さのプレースホルダ文字に置き換え、内部の句読点で分割されないようにする。"""
+    """Replace [[...]] spans with same-length filler so terminators inside them are ignored."""
     return _WIKILINK_SPAN.sub(lambda m: _MASK_CHAR * len(m.group(0)), line)
 
 
+def _mask_quotes(line: str) -> str:
+    """Replace balanced quote/bracket spans with same-length filler.
+
+    Non-nested, left-to-right matching of the pairs in _QUOTE_PAIRS. An
+    unmatched opener masks nothing.
+    """
+    chars = list(line)
+    n = len(chars)
+    i = 0
+    while i < n:
+        ch = chars[i]
+        pair = next((p for p in _QUOTE_PAIRS if p[0] == ch), None)
+        if pair is None:
+            i += 1
+            continue
+        opener, closer = pair
+        j = line.find(closer, i + len(opener))
+        if j == -1:
+            i += 1
+            continue
+        end = j + len(closer)
+        for k in range(i, end):
+            chars[k] = _MASK_CHAR
+        i = end
+    return "".join(chars)
+
+
 def _split_line(line: str) -> list[str]:
-    masked = _mask_wikilinks(line)
+    masked = _mask_quotes(_mask_wikilinks(line))
     out: list[str] = []
     pos = 0
     while pos < len(line):

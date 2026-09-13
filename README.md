@@ -106,6 +106,71 @@ vault-lint lint --vault <vaultのパス> [--reports DIR] [--date YYYY-MM-DD]
 
 `reports/lint_<日付>.json` には同じ結果が `{"schema": 1, "vault": "...", "date": "...", "counts": {...}, "findings": [...]}` の形で入る。`findings` の各要素には `kind` / `note_rel` / `line_no` / `text` / `detail` / `citations` を含む。
 
+## 編纂（compile）と承認フロー
+
+`10_sources/` の資料からLLM（既定はGemini）を使ってページ案を生成し、人が内容を確認してから vault に書き込む機能。
+
+### 全体の流れ
+
+1. `vault-lint compile` — 変更・新規の資料から提案（proposal）を生成する。vault には**まだ何も書き込まない**
+2. `vault-lint proposals` — 提案の一覧を見る
+3. `vault-lint approve` / `vault-lint reject` — 提案を承認して vault に書き込む、または却下する
+4. `vault-lint lint` — 書き込んだ内容を点検する
+
+```bash
+vault-lint compile --vault <vaultのパス> [--provider gemini|fake] [--proposals DIR] [--state PATH]
+                    [--only 10_sources/x.md] [--force] [--env-file PATH]
+vault-lint proposals [--proposals DIR] [--all]
+vault-lint approve <id> --vault <vaultのパス> [--proposals DIR] [--state PATH] [--decisions PATH]
+vault-lint reject <id> --reason "却下理由" [--proposals DIR] [--decisions PATH]
+```
+
+- `compile`
+  - `--vault`: 対象vault（必須）
+  - `--provider`: `gemini`（既定）または `fake`（テスト用）
+  - `--proposals`: 提案の出力先（既定: `proposals`）
+  - `--state`: 資料ハッシュの状態ファイル（既定: `reports/state.json`）。前回処理済みの資料はスキップする
+  - `--only`: 指定した資料だけを対象にする（`--state` を無視する）。`--only` は `--force` より優先される。`10_sources/` 配下のパス（`..` を含まない）でなければエラーになる
+  - `--force`: `--state` を無視して全資料を対象にする
+  - `--env-file`: `.env` のパス（既定はカレントディレクトリの `.env`）
+- `proposals`: 提案を一覧する。既定は `pending`（未処理）のみ、`--all` で承認・却下済みも表示する
+- `approve <id>`: 提案を承認し、対象ページ・`90_system/index.md`・`90_system/log.md`・`--state`・`--decisions` を更新する。承認前に、提案作成後に元の資料またはページが変わっていないかを検証し、変わっていれば何も書き込まずエラーにする。ページ書き込みの途中で失敗した場合は、それまでに書き込んだページを元に戻してから終了する
+- `reject <id> --reason "..."`: 提案を却下として記録する（vault へは何も書き込まない）
+
+### 終了コード（compile / approve / reject）
+
+| コード | 意味 |
+|---|---|
+| 0 | 正常終了（`compile` は資料の飛ばし（skip）が0件の場合） |
+| 1 | `compile` で1件以上の資料が飛ばされた（LLM応答の検証失敗・提案ID衝突など） |
+| 2 | 設定・参照の誤りなど、実行自体に失敗した（APIキー未設定、vault・提案が見つからない、承認済み提案への再承認など） |
+
+### LLM応答の検証とリトライについて
+
+`compile` は資料ごとに、次のいずれかで失敗した場合は1回再試行する（合計2回まで試みる）。
+
+- LLMの応答が壊れている（JSONでない、出典段落の番号が範囲外、文に改行やMarkdown記法・wikilinkが混ざっている、1文になっていない、1回の応答内で複数ページが同じファイル名になる、など）
+- Gemini API呼び出しそのものの失敗（ネットワーク断・レート制限など）。この場合もトレースバックではなく `Gemini API 呼び出しに失敗しました: <例外名>: <内容>` という形のエラーメッセージになる
+
+1回再試行してもなお失敗すれば、その資料をスキップして次に進む（`compile` の終了コードは1になる）。
+
+一方、提案IDの衝突（同じ秒に同じ資料を2回 `compile` した場合など）は再試行の対象ではなく、即座に理由を添えてその資料をスキップする（「1秒待って再実行してください」というメッセージになる）。
+
+### APIキーの設定
+
+Gemini を使うには `GEMINI_API_KEY`（または `GOOGLE_API_KEY`）を環境変数か `.env` ファイルで設定する。
+
+```bash
+.venv/Scripts/python -m pip install -e ".[gemini]"
+```
+
+```
+# .env
+GEMINI_API_KEY=xxxxxxxx
+```
+
+`--env-file` を指定しない場合はカレントディレクトリの `.env` を（存在すれば）自動で読み込む。すでに環境変数が設定されている場合、`.env` の値でそれを上書きしない。
+
 ## 開発
 
 ```bash

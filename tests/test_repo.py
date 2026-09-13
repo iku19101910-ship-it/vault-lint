@@ -120,3 +120,17 @@ def test_write_note_refuses_outside_vault(tmp_path: Path):
     with pytest.raises(PermissionError):
         v.write_note("../outside.md", "text")
     assert not (tmp_path / "outside.md").exists()
+
+
+def test_read_note_with_unterminated_fence_raises(tmp_path: Path):
+    (tmp_path / "20_summaries").mkdir()
+    (tmp_path / "20_summaries" / "a.md").write_text("x\n```\ny\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="閉じていません"):
+        Vault(tmp_path).read_note("20_summaries/a.md")
+
+
+def test_write_note_invalidates_caches(tmp_path: Path):
+    v = Vault(tmp_path)
+    assert v.iter_rels(folders=None) == []
+    v.write_note("20_summaries/new.md", "text\n")
+    assert v.iter_rels(folders=None) == ["20_summaries/new.md"]
