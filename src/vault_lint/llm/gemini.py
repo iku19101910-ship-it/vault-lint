@@ -14,7 +14,7 @@ class GeminiProvider:
     def __init__(
         self,
         api_key: str | None = None,
-        model: str = "gemini-2.5-flash",
+        model: str = "gemini-3.6-flash",
         embed_model: str = "gemini-embedding-001",
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
