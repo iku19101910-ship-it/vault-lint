@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from datetime import date as _date
 from pathlib import Path
@@ -10,10 +11,12 @@ from vault_lint.compile.apply import reject as _reject
 from vault_lint.compile.proposals import list_proposals
 from vault_lint.compile.runner import run_compile
 from vault_lint.lint.runner import run_lint
+from vault_lint.lint.verify import DEFAULT_THRESHOLD
 from vault_lint.llm.provider import ConfigError, get_provider
 
-_ALL_KINDS = ("uncited", "broken_citation", "broken_link", "ambiguous_link", "orphan", "duplicate", "parse_error", "cited")
-_FAIL_KINDS = ("uncited", "broken_citation", "broken_link", "ambiguous_link", "parse_error")
+_ALL_KINDS = ("uncited", "unsupported", "broken_citation", "broken_link", "ambiguous_link", "verify_error",
+              "orphan", "duplicate", "parse_error", "supported", "cited")
+_FAIL_KINDS = ("uncited", "unsupported", "broken_citation", "broken_link", "ambiguous_link", "verify_error", "parse_error")
 _DEFAULT_PROPOSALS = Path("proposals")
 _DEFAULT_STATE = Path("reports/state.json")
 _DEFAULT_DECISIONS = Path("reports/decisions.jsonl")
@@ -41,6 +44,10 @@ def _build_parser() -> argparse.ArgumentParser:
     lint.add_argument("--vault", required=True, type=Path, help="vault のルート")
     lint.add_argument("--reports", type=Path, default=Path("reports"), help="JSON 報告の出力先")
     lint.add_argument("--date", default=None, type=_date_type, help="報告日 YYYY-MM-DD（既定は今日）")
+    lint.add_argument("--verify", default="none", choices=("none", "embedding", "llm", "both"))
+    lint.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD)
+    lint.add_argument("--provider", default="gemini", choices=("gemini", "fake"))
+    lint.add_argument("--env-file", type=Path, default=None)
 
     comp = sub.add_parser("compile", help="新規・変更資料から提案ページを生成する")
     comp.add_argument("--vault", required=True, type=Path)
@@ -70,10 +77,23 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _read_verify_stats(reports_dir: Path, date: str) -> dict:
+    json_path = Path(reports_dir) / f"lint_{date}.json"
+    data = json.loads(json_path.read_text(encoding="utf-8"))
+    return data["verify"]
+
+
 def _cmd_lint(args: argparse.Namespace) -> int:
-    result = run_lint(args.vault, args.reports, args.date)
+    provider = None
+    if args.verify != "none":
+        _load_env(args.env_file)
+        provider = get_provider(args.provider)
+    result = run_lint(args.vault, args.reports, args.date, verify=args.verify, threshold=args.threshold, provider=provider)
     for kind in _ALL_KINDS:
         print(f"{kind}: {result.counts.get(kind, 0)}")
+    if args.verify != "none":
+        v = _read_verify_stats(args.reports, result.date)
+        print(f"照合: method={v['method']} checked={v['checked']} llm_calls={v['llm_calls']} embed_misses={v['embed_misses']} errors={v['errors']}")
     print(f"報告: {args.vault / '90_system' / 'lint_report.md'}")
     return 1 if any(result.counts.get(k, 0) for k in _FAIL_KINDS) else 0
 

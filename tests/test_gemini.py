@@ -57,3 +57,23 @@ def test_embed_wraps_provider_error_in_runtime_error(monkeypatch):
     provider._client = _FakeClient()
     with pytest.raises(RuntimeError, match="Gemini API 呼び出しに失敗しました"):
         provider.embed(["text"])
+
+
+def test_gemini_records_calls(monkeypatch):
+    _install_fake_genai(monkeypatch)
+    from vault_lint.llm.gemini import GeminiProvider
+
+    class _OkModels:
+        def generate_content(self, model, contents, config):
+            class _Resp:
+                text = '{"verdict": "yes", "reason": "ok"}'
+            return _Resp()
+
+    class _OkClient:
+        def __init__(self):
+            self.models = _OkModels()
+
+    provider = GeminiProvider(api_key="x")
+    provider._client = _OkClient()
+    provider.generate("prompt", {})
+    assert provider.calls == ["prompt"]

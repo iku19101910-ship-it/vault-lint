@@ -20,8 +20,10 @@ class GeminiProvider:
         self._client = genai.Client(api_key=key)
         self._model = model
         self._embed_model = embed_model
+        self.calls: list[str] = []
 
     def generate(self, prompt: str, schema: dict) -> dict:
+        self.calls.append(prompt)
         try:
             resp = self._client.models.generate_content(
                 model=self._model,
