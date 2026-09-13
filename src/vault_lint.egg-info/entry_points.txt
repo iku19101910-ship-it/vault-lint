@@ -1,2 +1,0 @@
-[console_scripts]
-vault-lint = vault_lint.cli:main
