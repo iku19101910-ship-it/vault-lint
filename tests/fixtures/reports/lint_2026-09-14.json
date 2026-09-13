@@ -1,0 +1,7 @@
+{"schema": 1, "vault": "x", "date": "2026-09-14", "counts": {"uncited": 1, "unsupported": 2, "supported": 4},
+ "verify": {"method": "both", "threshold": 0.75, "checked": 6, "llm_calls": 2, "embed_misses": 6, "errors": 0},
+ "findings": [
+  {"kind": "unsupported", "note_rel": "20_summaries/b.md", "line_no": 9, "text": "文C。", "detail": "llm: no — 段落にない", "score": 0.61,
+   "citations": [{"source_rel": "10_sources/s.md", "paragraph": 2, "raw": "[[10_sources/s#p2]]"}]},
+  {"kind": "uncited", "note_rel": "20_summaries/a.md", "line_no": 8, "text": "文A。", "detail": "", "score": null, "citations": []}
+ ]}
