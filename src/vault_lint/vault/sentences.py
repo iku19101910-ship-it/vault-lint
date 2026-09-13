@@ -13,6 +13,35 @@ _WIKILINK_SPAN = re.compile(r"\[\[[^\]]*\]\]")
 _NO_CONTENT = re.compile(r"^[\d.\s]*$")
 _MASK_CHAR = ""  # private-use char used as same-length filler for masked spans
 
+_SINGLE_INITIAL_RE = re.compile(r"^[A-Z]$")
+_ABBREVIATIONS = {
+    "e.g", "i.e", "Dr", "Mr", "Mrs", "Ms", "Prof", "vs", "No", "cf", "Fig", "Eq",
+}
+
+
+def _is_abbreviation_period(masked_line: str, pos: int) -> bool:
+    """True when the ASCII '.' at masked_line[pos] should not terminate a sentence.
+
+    Covers Latin-name initials (single uppercase letter), a fixed list of common
+    abbreviations (including the two-word "et al"), and a heuristic: a period
+    followed by whitespace and then a lowercase letter is treated as
+    mid-sentence (e.g. inside "e.g. gradient").
+    """
+    before = masked_line[:pos]
+    tokens = before.split()
+    if tokens:
+        last = tokens[-1]
+        if _SINGLE_INITIAL_RE.match(last) or last in _ABBREVIATIONS:
+            return True
+        if last == "al" and len(tokens) >= 2 and tokens[-2] == "et":
+            return True
+    tail = masked_line[pos + 1 :]
+    m = re.match(r"\s+([A-Za-z])", tail)
+    if m and m.group(1).islower():
+        return True
+    return False
+
+
 _QUOTE_PAIRS = (
     ("「", "」"),
     ("『", "』"),
@@ -59,13 +88,17 @@ def _split_line(line: str) -> list[str]:
     masked = _mask_quotes(_mask_wikilinks(line))
     out: list[str] = []
     pos = 0
+    search_from = 0
     while pos < len(line):
-        m = _TERMINATOR.search(masked, pos)
+        m = _TERMINATOR.search(masked, search_from)
         if not m:
             rest = line[pos:].strip()
             if rest:
                 out.append(rest)
             break
+        if m.group(0) == "." and _is_abbreviation_period(masked, m.start()):
+            search_from = m.end()
+            continue
         end = m.end()
         while (c := _TRAILING_CITATION.match(line, end)):
             end = c.end()
@@ -73,6 +106,7 @@ def _split_line(line: str) -> list[str]:
         if chunk and not _NO_CONTENT.match(chunk):
             out.append(chunk)
         pos = end
+        search_from = end
     return out
 
 

@@ -85,3 +85,39 @@ def test_unmatched_opener_does_not_mask():
     body = "「開いたまま。次の文。\n"
     s = split_sentences(body, body_offset=1)
     assert [x.text for x in s] == ["「開いたまま。", "次の文。"]
+
+
+def test_does_not_split_on_latin_initial_period():
+    body = "局所外れ値因子法はMarkus M. Breunigらが2000年に提案した。\n"
+    s = split_sentences(body, body_offset=1)
+    assert len(s) == 1
+
+
+def test_does_not_split_on_chained_latin_initials():
+    body = "J. R. R. Tolkienが書いた。次の文。\n"
+    s = split_sentences(body, body_offset=1)
+    assert [x.text for x in s] == ["J. R. R. Tolkienが書いた。", "次の文。"]
+
+
+def test_does_not_split_on_eg_abbreviation():
+    body = "This uses e.g. gradient descent. Next one.\n"
+    s = split_sentences(body, body_offset=1)
+    assert [x.text for x in s] == ["This uses e.g. gradient descent.", "Next one."]
+
+
+def test_does_not_split_on_dr_abbreviation():
+    body = "Dr. Smith proposed it. It works.\n"
+    s = split_sentences(body, body_offset=1)
+    assert [x.text for x in s] == ["Dr. Smith proposed it.", "It works."]
+
+
+def test_english_period_before_extension_still_splits_correctly():
+    body = "See file.md here. Next one.\n"
+    s = split_sentences(body, body_offset=1)
+    assert [x.text for x in s] == ["See file.md here.", "Next one."]
+
+
+def test_number_before_period_is_still_a_terminator():
+    body = "Version 2. Then.\n"
+    s = split_sentences(body, body_offset=1)
+    assert [x.text for x in s] == ["Version 2.", "Then."]

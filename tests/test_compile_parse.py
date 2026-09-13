@@ -139,3 +139,10 @@ def test_sentence_text_accepts_sentence_with_quoted_period():
     ok = _ok()
     ok["summary"]["sentences"][0]["text"] = "彼は「これは正しい。」と言った。"
     parse_response(ok, "10_sources/機械学習.md", 3, v)
+
+
+def test_sentence_text_accepts_sentence_with_latin_initial():
+    v = Vault(FIXTURE)
+    ok = _ok()
+    ok["summary"]["sentences"][0]["text"] = "局所外れ値因子法はMarkus M. Breunigらが提案した。"
+    parse_response(ok, "10_sources/機械学習.md", 3, v)
