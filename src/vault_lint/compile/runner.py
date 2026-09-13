@@ -80,6 +80,8 @@ def run_compile(
     state = {"sources": {}} if force else load_state(state_path)
     targets = changed_sources(vault, state)
     if only is not None:
+        if not only.startswith("10_sources/") or ".." in Path(only).parts:
+            raise ValueError(f"--only は 10_sources/ 配下のみ指定できます: {only}")
         if not vault.exists(only):
             raise FileNotFoundError(f"資料が見つかりません: {only}")
         targets = [(only, file_hash(vault.root / only))]
@@ -88,10 +90,10 @@ def run_compile(
     for source_rel, source_hash in targets:
         try:
             drafts = _generate_drafts(vault, provider, source_rel)
+            base_hashes = {d.target_rel: file_hash(vault.root / d.target_rel) for d in drafts if d.is_append}
         except (ValueError, OSError) as e:
             skipped.append((source_rel, str(e)))
             continue
-        base_hashes = {d.target_rel: file_hash(vault.root / d.target_rel) for d in drafts if d.is_append}
         proposal = Proposal(
             id=new_proposal_id(source_rel, now), source_rel=source_rel, source_hash=source_hash,
             created=date, pages=tuple(drafts), base_hashes=base_hashes,
