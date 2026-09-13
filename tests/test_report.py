@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from vault_lint.lint.report import build_result, render_markdown, write_reports
 from vault_lint.models import LintFinding
 
@@ -38,3 +40,10 @@ def test_write_reports_creates_both_files(tmp_path: Path):
     assert data["date"] == "2026-09-14"
     assert data["counts"]["cited"] == 1
     assert len(data["findings"]) == 4
+
+
+def test_write_reports_refuses_missing_vault(tmp_path: Path):
+    missing = tmp_path / "no_such_vault"
+    with pytest.raises(FileNotFoundError, match="vault"):
+        write_reports(build_result(_sample(), "2026-09-14"), missing, tmp_path / "reports")
+    assert not missing.exists()

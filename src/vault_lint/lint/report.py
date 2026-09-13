@@ -41,7 +41,10 @@ def render_markdown(result: LintResult) -> str:
 
 
 def write_reports(result: LintResult, vault_root: Path, reports_dir: Path) -> tuple[Path, Path]:
-    md_path = Path(vault_root) / "90_system" / "lint_report.md"
+    vault_root = Path(vault_root)
+    if not vault_root.is_dir():
+        raise FileNotFoundError(f"vault が見つかりません: {vault_root}")
+    md_path = vault_root / "90_system" / "lint_report.md"
     md_path.parent.mkdir(parents=True, exist_ok=True)
     md_path.write_text(render_markdown(result), encoding="utf-8")
 
