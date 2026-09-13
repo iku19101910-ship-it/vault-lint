@@ -88,6 +88,21 @@ def test_compile_only_one_source(tmp_path: Path):
     assert len(provider.calls) == 1
 
 
+def test_compile_proposal_id_collision_is_skipped_not_raised(tmp_path: Path):
+    vault = _vault(tmp_path)
+    proposals_dir = tmp_path / "proposals"
+    collided = proposals_dir / "20260914-120000_機械学習"
+    collided.mkdir(parents=True)
+    (collided / "manifest.json").write_text("{}", encoding="utf-8")
+    provider = FakeProvider(responses=[_good()])
+    rep = run_compile(vault, provider, proposals_dir, tmp_path / "state.json", now=NOW)
+    assert rep.created == ()
+    assert len(rep.skipped) == 1
+    assert rep.skipped[0][0] == "10_sources/機械学習.md"
+    assert "提案IDが衝突しました" in rep.skipped[0][1]
+    assert "20260914-120000_機械学習" in rep.skipped[0][1]
+
+
 def test_compile_provider_runtime_error_is_skipped_not_raised(tmp_path: Path):
     vault = _vault(tmp_path)
     rep = run_compile(vault, FakeProvider(responses=[]), tmp_path / "proposals", tmp_path / "state.json", now=NOW)

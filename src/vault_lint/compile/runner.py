@@ -69,6 +69,11 @@ def run_compile(
     force: bool = False,
     now: datetime | None = None,
 ) -> CompileReport:
+    """変更・新規の資料から提案を生成する。
+
+    `only` を指定すると、その資料だけを対象にし（state を無視する）、`force`
+    の指定は無視される — つまり `only` は `force` に優先する。
+    """
     vault = Vault(vault_root)
     now = now or datetime.now()
     date = now.date().isoformat()
@@ -91,7 +96,11 @@ def run_compile(
             id=new_proposal_id(source_rel, now), source_rel=source_rel, source_hash=source_hash,
             created=date, pages=tuple(drafts), base_hashes=base_hashes,
         )
-        write_proposal(proposals_dir, proposal, _render_all(drafts, source_rel, date))
+        try:
+            write_proposal(proposals_dir, proposal, _render_all(drafts, source_rel, date))
+        except FileExistsError:
+            skipped.append((source_rel, f"提案IDが衝突しました: {proposal.id}（1秒待って再実行してください）"))
+            continue
         created.append(proposal.id)
     inbox = [r for r in vault.iter_rels(folders=(INBOX_DIR,)) if Path(r).name != "README.md"]
     return CompileReport(created=tuple(created), skipped=tuple(skipped), inbox_count=len(inbox))
