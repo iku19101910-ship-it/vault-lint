@@ -35,20 +35,36 @@ def test_fetch_extract():
 
 
 def test_article_to_markdown_has_license_frontmatter_and_paragraphs():
-    md = article_to_markdown("A", "本文。\n\n== 節 ==\n二段落目。", "https://ja.wikipedia.org/wiki/A", "2026-09-14")
+    md = article_to_markdown("A", "本文。\n\n== 節 ==\n二段落目。", "https://ja.wikipedia.org/wiki/A", "2026-09-14", "機械学習")
     fm, body, _ = split_frontmatter(md)
     assert fm["type"] == "source" and fm["license"] == "CC BY-SA 4.0" and fm["source_url"].endswith("/A")
+    assert fm["tags"] == ["wikipedia", "機械学習"]
     assert "## 節" in body
     ps = split_paragraphs(md)
     assert [p.text for p in ps] == ["本文。", "二段落目。"]
 
 
+def test_article_to_markdown_tags_use_the_given_category():
+    md = article_to_markdown("A", "本文。", "https://ja.wikipedia.org/wiki/A", "2026-09-14", "統計学")
+    fm, _, _ = split_frontmatter(md)
+    assert fm["tags"] == ["wikipedia", "統計学"]
+
+
 def test_fetch_category_writes_files_and_skips_short_and_existing(tmp_path: Path):
     long_text = "長い本文。" * 200
     fetch, _ = _fake_fetch_factory({"A": long_text, "B": "短い。", "C/D": long_text}, ["A", "B", "C/D"])
-    written = fetch_category("機械学習", 10, tmp_path, "2026-09-14", fetch=fetch)
-    names = sorted(p.name for p in written)
+    result = fetch_category("機械学習", 10, tmp_path, "2026-09-14", fetch=fetch)
+    names = sorted(p.name for p in result.written)
     assert names == ["A.md", "C_D.md"]
+    assert result.skipped_short == 1 and result.skipped_existing == 0 and result.skipped_collision == 0
     assert (tmp_path / "10_sources" / "A.md").exists()
     again = fetch_category("機械学習", 10, tmp_path, "2026-09-14", fetch=fetch)
-    assert again == []
+    assert again.written == () and again.skipped_existing == 2
+
+
+def test_fetch_category_counts_filename_collisions(tmp_path: Path):
+    long_text = "長い本文。" * 200
+    # サニタイズ後に同じファイル名へ衝突する2つの記事名
+    fetch, _ = _fake_fetch_factory({"C/D": long_text, "C_D": long_text}, ["C/D", "C_D"])
+    result = fetch_category("機械学習", 10, tmp_path, "2026-09-14", fetch=fetch)
+    assert len(result.written) == 1 and result.skipped_collision == 1

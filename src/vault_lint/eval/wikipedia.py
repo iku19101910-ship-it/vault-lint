@@ -5,6 +5,7 @@ import re
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from vault_lint.compile.parse import sanitize_filename
@@ -15,6 +16,14 @@ MIN_CHARS = 500
 _HEADING = re.compile(r"^(={2,6})\s*(.+?)\s*\1\s*$")
 
 Fetch = Callable[[dict], dict]
+
+
+@dataclass(frozen=True)
+class FetchResult:
+    written: tuple[Path, ...]
+    skipped_short: int
+    skipped_existing: int
+    skipped_collision: int
 
 
 def urlopen_json(params: dict) -> dict:
@@ -63,7 +72,7 @@ def _convert_headings(text: str) -> str:
     return "\n".join(out)
 
 
-def article_to_markdown(title: str, text: str, url: str, retrieved: str) -> str:
+def article_to_markdown(title: str, text: str, url: str, retrieved: str, category: str) -> str:
     fm = (
         "---\n"
         "type: source\n"
@@ -71,7 +80,7 @@ def article_to_markdown(title: str, text: str, url: str, retrieved: str) -> str:
         f"created: {retrieved}\n"
         f"updated: {retrieved}\n"
         "sources: []\n"
-        "tags: [wikipedia, 機械学習]\n"
+        f"tags: [wikipedia, {category}]\n"
         f"source_url: {url}\n"
         "license: CC BY-SA 4.0\n"
         f"retrieved: {retrieved}\n"
@@ -81,18 +90,26 @@ def article_to_markdown(title: str, text: str, url: str, retrieved: str) -> str:
     return f"{fm}# {title}\n\n{body}\n"
 
 
-def fetch_category(category: str, limit: int, out_dir: Path, retrieved: str, fetch: Fetch = urlopen_json) -> list[Path]:
+def fetch_category(category: str, limit: int, out_dir: Path, retrieved: str, fetch: Fetch = urlopen_json) -> FetchResult:
     sources = Path(out_dir) / "10_sources"
     sources.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
+    seen_paths: set[Path] = set()
+    skipped_short = skipped_existing = skipped_collision = 0
     for title in list_category_members(category, limit, fetch=fetch):
         path = sources / f"{sanitize_filename(title)}.md"
+        if path in seen_paths:
+            skipped_collision += 1
+            continue
         if path.exists():
+            skipped_existing += 1
             continue
         text, canonical = fetch_extract(title, fetch=fetch)
         if len(text) < MIN_CHARS:
+            skipped_short += 1
             continue
         url = "https://ja.wikipedia.org/wiki/" + urllib.parse.quote(canonical.replace(" ", "_"))
-        path.write_text(article_to_markdown(canonical, text, url, retrieved), encoding="utf-8")
+        path.write_text(article_to_markdown(canonical, text, url, retrieved, category), encoding="utf-8")
         written.append(path)
-    return written
+        seen_paths.add(path)
+    return FetchResult(tuple(written), skipped_short, skipped_existing, skipped_collision)

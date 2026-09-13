@@ -170,8 +170,11 @@ def _cmd_reject(args: argparse.Namespace) -> int:
 
 
 def _cmd_eval_fetch(args: argparse.Namespace) -> int:
-    written = fetch_category(args.category, args.limit, args.out, args.date or _date.today().isoformat(), fetch=urlopen_json)
-    print(f"取得: {len(written)}")
+    result = fetch_category(args.category, args.limit, args.out, args.date or _date.today().isoformat(), fetch=urlopen_json)
+    print(f"取得: {len(result.written)}")
+    print(f"短すぎて除外: {result.skipped_short}")
+    print(f"既存のためスキップ: {result.skipped_existing}")
+    print(f"ファイル名衝突で除外: {result.skipped_collision}")
     return 0
 
 
