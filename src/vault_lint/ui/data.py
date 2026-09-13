@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import difflib
 import json
 from dataclasses import dataclass, field
+from datetime import date as _date
 from pathlib import Path
 
+from vault_lint.compile.apply import _merged_append_text
 from vault_lint.compile.proposals import load_rendered
 from vault_lint.compile.types import Proposal
 from vault_lint.vault.repo import Vault
@@ -57,11 +60,13 @@ def filter_findings(report: dict, kinds: set[str] | None, note_contains: str) ->
 
 
 def paragraph_text(vault: Vault, source_rel: str, paragraph: int) -> str:
+    if paragraph < 1:
+        return f"（段落を読めません: 段落番号が範囲外です: {paragraph}）"
     try:
         paragraphs = vault.source_paragraphs(source_rel)
         return paragraphs[paragraph - 1].text
     except (FileNotFoundError, ValueError, IndexError) as e:
-        return f"（段落を読めません: {e or '段落番号が範囲外'}）"
+        return f"（段落を読めません: {e}）"
 
 
 def proposal_view(proposals_dir: Path, proposal: Proposal) -> list[dict]:
@@ -70,3 +75,27 @@ def proposal_view(proposals_dir: Path, proposal: Proposal) -> list[dict]:
         {"target_rel": p.target_rel, "kind": p.kind, "is_append": p.is_append, "content": rendered[p.target_rel]}
         for p in proposal.pages
     ]
+
+
+def proposal_diff(vault_root: Path, proposals_dir: Path, proposal: Proposal) -> list[dict]:
+    rendered = load_rendered(proposals_dir, proposal)
+    root = Path(vault_root)
+    today = _date.today().isoformat()
+    out = []
+    for page in proposal.pages:
+        target = root / page.target_rel
+        current = target.read_text(encoding="utf-8-sig") if target.is_file() else ""
+        fragment = rendered[page.target_rel]
+        if page.is_append:
+            new_text = _merged_append_text(current, page, proposal.source_rel, today, fragment)
+        else:
+            new_text = fragment
+        diff = "".join(difflib.unified_diff(
+            current.splitlines(keepends=True), new_text.splitlines(keepends=True),
+            fromfile=f"{page.target_rel} (現在)", tofile=f"{page.target_rel} (承認後)",
+        ))
+        out.append({
+            "target_rel": page.target_rel, "kind": page.kind, "is_append": page.is_append,
+            "content": new_text, "diff": diff,
+        })
+    return out
