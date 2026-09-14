@@ -1,0 +1,120 @@
+{
+  "date": "2026-09-14",
+  "n_tune": 199,
+  "n_test": 200,
+  "results": [
+    {
+      "method": "embedding",
+      "threshold": 0.7,
+      "llm_calls": 0,
+      "embed_misses": 0,
+      "errors": 0,
+      "partial_count": 0,
+      "recall_by_perturbation": {
+        "shift_paragraph": {
+          "recall": 0.7301587301587301,
+          "n": 63
+        },
+        "swap_number": {
+          "recall": 0.1111111111111111,
+          "n": 9
+        },
+        "swap_sentence": {
+          "recall": 1.0,
+          "n": 28
+        }
+      },
+      "metrics": {
+        "tp": 76,
+        "fp": 4,
+        "fn": 25,
+        "tn": 95,
+        "precision": 0.95,
+        "recall": 0.7524752475247525,
+        "f1": 0.8397790055248618,
+        "accuracy": 0.855
+      }
+    },
+    {
+      "method": "llm",
+      "threshold": 0.7,
+      "llm_calls": 200,
+      "embed_misses": 0,
+      "errors": 0,
+      "partial_count": 9,
+      "recall_by_perturbation": {
+        "shift_paragraph": {
+          "recall": 0.9365079365079365,
+          "n": 63
+        },
+        "swap_number": {
+          "recall": 0.8888888888888888,
+          "n": 9
+        },
+        "swap_sentence": {
+          "recall": 1.0,
+          "n": 28
+        }
+      },
+      "metrics": {
+        "tp": 97,
+        "fp": 5,
+        "fn": 4,
+        "tn": 94,
+        "precision": 0.9509803921568627,
+        "recall": 0.9603960396039604,
+        "f1": 0.9556650246305418,
+        "accuracy": 0.955
+      }
+    },
+    {
+      "method": "both",
+      "threshold": 0.7,
+      "llm_calls": 0,
+      "embed_misses": 0,
+      "errors": 0,
+      "partial_count": 3,
+      "recall_by_perturbation": {
+        "shift_paragraph": {
+          "recall": 0.7301587301587301,
+          "n": 63
+        },
+        "swap_number": {
+          "recall": 0.1111111111111111,
+          "n": 9
+        },
+        "swap_sentence": {
+          "recall": 1.0,
+          "n": 28
+        }
+      },
+      "metrics": {
+        "tp": 76,
+        "fp": 1,
+        "fn": 25,
+        "tn": 98,
+        "precision": 0.987012987012987,
+        "recall": 0.7524752475247525,
+        "f1": 0.8539325842696629,
+        "accuracy": 0.87
+      }
+    }
+  ],
+  "seed": 1,
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "embed_model": "gemini-embedding-001",
+  "labels_path": "data\\eval\\labels_eval.jsonl",
+  "labels_sha256": "72f1ba8741f6188928b32a83ea5d53a318e6759a6e19136c6b0c2bfa14e7a76d",
+  "class_balance": {
+    "tune": {
+      "supported": 97,
+      "unsupported": 102
+    },
+    "test": {
+      "supported": 99,
+      "unsupported": 101
+    }
+  },
+  "aborted": false
+}

@@ -1,0 +1,73 @@
+# Lint Report 2026-09-14
+
+## 件数
+
+- uncited: 0
+- unsupported: 0
+- broken_citation: 0
+- broken_link: 0
+- ambiguous_link: 0
+- verify_error: 0
+- orphan: 0
+- duplicate: 55
+- parse_error: 0
+- supported: 0
+- cited: 1000
+
+## 重複候補（55）
+
+- `20_summaries/Bag-of-words.md` bag-of-words, bow　40_concepts/Bag-of-wordsモデル.md
+- `20_summaries/Constitutional AI.md` cai, constitutionalai, コンスティテューショナルai　40_concepts/Constitutional AI.md
+- `20_summaries/Dlib.md` dlib　30_entities/Dlib.md
+- `20_summaries/False-Correction Loop.md` false-correctionloop　40_concepts/False-Correction Loop.md
+- `20_summaries/Feature hashing.md` featurehashing, フィーチャーハッシング　40_concepts/Feature Hashing.md
+- `20_summaries/Isolation forest.md` isolationforest　40_concepts/Isolation Forest.md
+- `20_summaries/JDLA Deep Learning For GENERAL.md` g検, g検定, jdladeeplearningforgeneral　40_concepts/G検定.md
+- `20_summaries/LIBSVM.md` libsvm　30_entities/LIBSVM.md
+- `20_summaries/MLOps.md` mlops　40_concepts/MLOps.md
+- `20_summaries/R-CNN.md` r-cnn, regionbasedconvolutionalneuralnetworks　30_entities/R-CNN.md
+- `20_summaries/RapidMiner.md` rapidminer, yale　30_entities/RapidMiner.md
+- `20_summaries/Reflection AI.md` reflectionai, リフレクション・エーアイ　30_entities/Reflection AI.md
+- `20_summaries/Scikit-learn.md` scikit-learn, scikits.learn, サイキット・ラーン　30_entities/scikit-learn.md
+- `20_summaries/Sycophancy.md` sycophancy, シコファンシー　40_concepts/Sycophancy.md
+- `20_summaries/T分布型確率的近傍埋め込み法.md` t-sne, t分布型確率的近傍埋め込み法　40_concepts/t分布型確率的近傍埋め込み法.md
+- `20_summaries/Weka.md` waikatoenvironmentforknowledgeanalysis, weka, weka3　30_entities/Weka.md
+- `20_summaries/XGBoost.md` xgboost　30_entities/XGBoost.md
+- `20_summaries/アライメントフェイク.md` alignmentfaking　40_concepts/アライメントフェイキング.md
+- `20_summaries/アライメントフェイク.md` alignmentfaking, アライメントフェイク　40_concepts/アライメントフェイク.md
+- `20_summaries/アルゴリズムバイアス.md` algorithmicbias, アルゴリズムの偏見, アルゴリズムバイアス　40_concepts/アルゴリズムバイアス.md
+- `20_summaries/アンサンブル・ラーニング.md` ensemblelearning, アンサンブル・ラーニング　40_concepts/アンサンブル・ラーニング.md
+- `20_summaries/オートメーション・エニウェア.md` automationanywhere, automationanywhereinc., オートメーション・エニウェア　30_entities/Automation Anywhere.md
+- `20_summaries/クレバーボット.md` cleverbot, クレバーボット　30_entities/クレバーボット.md
+- `20_summaries/コンフォーマル予測.md` コンフォーマル予測　40_concepts/コンフォーマル予測.md
+- `20_summaries/サロゲートモデル.md` surrogatemodel, エミュレータ, サロゲートモデル, メタモデル　40_concepts/サロゲートモデル.md
+- `20_summaries/テストデータ.md` testdata, テストデータ　40_concepts/テストデータ.md
+- `20_summaries/ニック・ジョセフ.md` nicholasjoseph, nickjoseph, ニック・ジョセフ　30_entities/ニック・ジョセフ.md
+- `20_summaries/主成分分析.md` pca, principalcomponentanalysis, 主成分分析　40_concepts/主成分分析.md
+- `20_summaries/勾配ブースティング.md` gradientboosting, 勾配ブースティング　40_concepts/勾配ブースティング.md
+- `20_summaries/勾配消失問題.md` vanishinggradientproblem, 勾配消失問題　40_concepts/勾配消失問題.md
+- `20_summaries/基準率.md` baserate, 事前確率, 基準率　40_concepts/基準率.md
+- `20_summaries/局所外れ値因子法.md` localoutlierfactor, lof, 局所外れ値因子法　40_concepts/局所外れ値因子法.md
+- `20_summaries/帰納バイアス.md` inductivebias, learningbias, 学習バイアス, 帰納バイアス　40_concepts/帰納バイアス.md
+- `20_summaries/意味ネットワーク.md` framenetwork, semanticnetwork, 意味ネットワーク　40_concepts/意味ネットワーク.md
+- `20_summaries/教師なし学習.md` unsupervisedlearning, きょうしなしがくしゅう, 教師なし学習　40_concepts/教師なし学習.md
+- `20_summaries/構造化予測.md` structuredoutputlearning, 構造化出力学習　40_concepts/構造化出力学習.md
+- `20_summaries/機械学習原子間ポテンシャル.md` machine-learnedinteratomicpotential, mlip, mlp, 機械学習ポテンシャル, 機械学習原子間ポテンシャル　40_concepts/機械学習原子間ポテンシャル.md
+- `20_summaries/次元の呪い.md` thecurseofdimensionality, 次元の呪い　40_concepts/次元の呪い.md
+- `20_summaries/正則化.md` regularization, せいそくか, 正則化　40_concepts/正則化.md
+- `20_summaries/混同行列.md` confusionmatrix, errormatrix, こんどうぎょうれつ, 混同行列, 誤差行列　40_concepts/混同行列.md
+- `20_summaries/特徴抽出.md` featureengineering, featureextraction, 特徴抽出　40_concepts/特徴抽出.md
+- `20_summaries/特徴選択.md` featureselection, 変数選択, 特徴選択, 特徴量選択　40_concepts/特徴選択.md
+- `20_summaries/特徴量.md` feature, representation, 特徴量, 表現　40_concepts/特徴量.md
+- `20_summaries/生成エンジン最適化.md` generativeengineoptimization, geo, 生成エンジン最適化　40_concepts/生成エンジン最適化.md
+- `20_summaries/生成的モデル.md` 生成的モデル　40_concepts/生成的モデル.md
+- `20_summaries/確率的で近似的に正しい学習.md` paclearning, pac学習, probablyapproximatelycorrectlearning, 確率的で近似的に正しい学習　40_concepts/PAC学習.md
+- `20_summaries/自己教師あり学習.md` self-supervisedlearning, ssl, 自己教師あり学習　40_concepts/自己教師あり学習.md
+- `20_summaries/自然言語処理.md` 自然言語処理　40_concepts/自然言語処理.md
+- `20_summaries/計算社会科学.md` computationalsocialscience, 計算社会科学　40_concepts/計算社会科学.md
+- `20_summaries/説明可能なAI.md` explainableartificialintelligence, xai, せつめいかのうなエーアイ, 説明可能なai　40_concepts/説明可能なAI.md
+- `20_summaries/識別的モデル.md` 条件付きモデル, 識別的モデル　40_concepts/識別的モデル.md
+- `20_summaries/逐次最小問題最適化法.md` sequentialminimaloptimization, 逐次最小問題最適化法　40_concepts/SMOアルゴリズム.md
+- `30_entities/パターン認識.md` 分類　40_concepts/分類.md
+- `40_concepts/アライメントフェイキング.md` alignmentfaking, アライメントフェイキング　40_concepts/アライメントフェイク.md
+- `40_concepts/人間のフィードバックからの強化学習.md` rlhf　40_concepts/人間のフィードバックによる強化学習.md

@@ -218,18 +218,34 @@ GEMINI_API_KEY=xxxxxxxx
 
 本リポジトリの `data/eval/` に含まれる Wikipedia 由来の資料、および評価用vaultの要約（`20_summaries/`）は CC BY-SA 4.0 の元記事から作成した派生物です。各ソースファイルの frontmatter に出典 URL があります。
 
-### 評価結果
+### 評価結果（2026-09-14、日本語Wikipedia「機械学習」カテゴリ）
 
-（鍵が用意でき次第、実データで更新）
+データの作り方: `eval fetch` で92本を取得し、`compile`（Gemini 3.5 Flash-Lite）→ `approve` で要約91本・出典付きの文1,000件を作成。そこから正解候補953件を抽出し、同数の摂動行を生成（`data/eval/labels.jsonl`、1,906行）。評価には原文200件とその摂動twin200件の計400行（`data/eval/labels_eval.jsonl`）を使い、ペア単位で tune 199 / test 200 に分割した。
 
 | method | threshold | precision | recall | F1 | accuracy | LLM calls | errors | partial |
 |---|---|---|---|---|---|---|---|---|
-| embedding | — | — | — | — | — | — | — | — |
-| llm | — | — | — | — | — | — | — | — |
-| both | — | — | — | — | — | — | — | — |
+| embedding | 0.70 | 0.950 | 0.752 | 0.840 | 0.855 | 0 | 0 | 0 |
+| llm | — | 0.951 | 0.960 | 0.956 | 0.955 | 200 | 0 | 9 |
+| both | 0.70 | 0.987 | 0.752 | 0.854 | 0.870 | 0（判定キャッシュ利用） | 0 | 3 |
 
-- n(tune) = —, n(test) = —, seed = —, model = —, embed_model = —
-- 人手確認: original — 件（訂正 — 件）/ perturbed — 件（訂正 — 件）
+摂動種別ごとの再現率（test 内の件数）:
+
+| 摂動 | n | embedding | llm | both |
+|---|---|---|---|---|
+| shift_paragraph（段落ずらし） | 63 | 0.73 | 0.94 | 0.73 |
+| swap_number（数値だけ変更） | 9 | 0.11 | 0.89 | 0.11 |
+| swap_sentence（別資料の文に差し替え） | 28 | 1.00 | 1.00 | 1.00 |
+
+- n(tune) = 199, n(test) = 200, seed = 1, model = gemini-3.5-flash-lite, embed_model = gemini-embedding-001。クラスバランスは test で supported 99 / unsupported 101
+- 人手確認: original 50件（訂正 4件: 引用段落にない主張を含んでいた）/ perturbed 50件（訂正 1件: 段落をずらしても実際には裏付けられていた）。確認ログは `docs/eval/human_check_log.md`
+- 報告の原本は `docs/eval/eval_2026-09-14.md` / `.json`
+
+**読み方**
+
+- 埋め込み類似度だけでも「別資料の文への差し替え」は全件見つかるが、「数値だけ書き換え」はほぼ見つけられない（再現率 0.11）。文面がほとんど同じままなので、類似度が下がらないため。
+- LLM判定はそこを補い（0.89）、全体の再現率を 0.75 → 0.96 に上げる。代わりに test 200件すべてでLLMを呼ぶ。
+- `both` は類似度が閾値未満のものだけLLMに回す設計だが、今回は閾値を上回った偽陰性（見逃し）が多く、再現率は embedding と同じ 0.75 に留まった。精度は 0.987 と最も高い。「LLM呼び出しを減らしつつ見逃しも減らす」には、閾値を再現率寄りに動かすか、数値を含む文だけ必ずLLMに回すなどの改善が次の課題。
+- 上の「数値を読むときの注意」の通り、正例は合成データで、swap_sentence は簡単な部類、swap_number は難しい部類に偏りがある。実運用での成績を保証する数字ではない。
 
 ## 画面（Streamlit）
 
@@ -246,6 +262,12 @@ vault-lint ui --vault <path> [--reports DIR] [--proposals DIR] [--state FILE] [-
 - **警告**: 最新の lint 報告の指摘を種別・ノート名で絞り込んで一覧できる。各行を開くと detail と、出典があれば出典段落の本文が並ぶ
 - **提案**: 保留中の提案を一覧し、各ページの内容を確認できる。「承認」ボタンで vault に書き込み、理由を添えて「却下」ボタンで却下できる（コマンドラインの `approve` / `reject` と同じ処理）
 - **評価**: 最新の eval 報告の方式ごとの指標（precision / recall / F1 / 呼び出し回数など）を表で確認できる
+
+![推移タブ](docs/images/ui-trend.png)
+
+![警告タブ: 該当文と出典段落を並べて表示](docs/images/ui-findings.png)
+
+![提案タブ: 承認前後の差分表示](docs/images/ui-proposals.png)
 
 `streamlit` がインストールされていない環境で `vault-lint ui` を実行するとエラーになる（`pip install -e ".[ui]"` を促すメッセージが出る）。
 
