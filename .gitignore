@@ -10,3 +10,4 @@ __pycache__/
 data/eval/state.json
 data/eval/proposals/
 data/eval/reports/
+/demo/
