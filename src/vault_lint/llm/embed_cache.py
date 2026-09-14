@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import math
 import sqlite3
 from pathlib import Path
@@ -9,6 +10,8 @@ from pathlib import Path
 from vault_lint.llm.provider import Provider
 
 CHUNK_SIZE = 100  # sqlite の変数上限（既定999）を確実に下回る単位でまとめる
+# provider に一度に渡す件数。無料枠は1件ごとにリクエスト数として数えるので小さめにする（環境変数で変更可）
+PROVIDER_CHUNK_SIZE = int(os.environ.get("VAULT_LINT_EMBED_CHUNK", "40"))
 
 
 def cosine(a: list[float], b: list[float]) -> float:
@@ -62,7 +65,7 @@ class EmbedCache:
             unique.setdefault(k, t)
         if unique:
             unique_items = list(unique.items())
-            for item_chunk in self._chunks(unique_items):
+            for item_chunk in self._chunks(unique_items, PROVIDER_CHUNK_SIZE):
                 chunk_keys = [k for k, _ in item_chunk]
                 chunk_texts = [t for _, t in item_chunk]
                 vectors = self._provider.embed(chunk_texts)

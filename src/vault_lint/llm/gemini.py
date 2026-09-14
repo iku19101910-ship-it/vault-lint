@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from collections.abc import Callable
 
 from vault_lint.llm.provider import ConfigError
 
 _RETRY_DELAYS = (1, 2, 4, 8)
+_RETRY_IN_RE = re.compile(r"retry in ([0-9.]+)s", re.IGNORECASE)
+_MAX_RETRY_WAIT = 70.0
 DEFAULT_MODEL = "gemini-3.6-flash"
 DEFAULT_EMBED_MODEL = "gemini-embedding-001"
 
@@ -41,7 +44,11 @@ class GeminiProvider:
                 text = str(e)
                 is_rate_limited = "429" in text or "RESOURCE_EXHAUSTED" in text
                 if is_rate_limited and attempt < len(_RETRY_DELAYS):
-                    self._sleep(_RETRY_DELAYS[attempt])
+                    delay = float(_RETRY_DELAYS[attempt])
+                    m = _RETRY_IN_RE.search(text)  # API が「retry in Ns」を返したらそれに従う
+                    if m:
+                        delay = min(max(delay, float(m.group(1)) + 1.0), _MAX_RETRY_WAIT)
+                    self._sleep(delay)
                     continue
                 raise RuntimeError(f"Gemini API 呼び出しに失敗しました: {type(e).__name__}: {e}") from e
         raise RuntimeError(f"Gemini API 呼び出しに失敗しました: {type(last_exc).__name__}: {last_exc}") from last_exc

@@ -61,9 +61,27 @@ def test_embed_chunks_provider_calls_and_sql_lookups_at_100(tmp_path: Path):
     with EmbedCache(tmp_path / "c.sqlite", provider) as c:
         vectors = c.embed(texts)
         assert len(vectors) == 250
-        assert provider.batch_sizes == [100, 100, 50]
+        assert provider.batch_sizes == [40] * 6 + [10]
         assert c.misses == 250
         # 2回目は全件キャッシュヒットのため provider は呼ばれない
         again = c.embed(texts)
         assert again == vectors
-        assert provider.batch_sizes == [100, 100, 50]
+        assert provider.batch_sizes == [40] * 6 + [10]
+
+
+def test_provider_chunk_size_is_small_for_free_tier(tmp_path: Path):
+    from vault_lint.llm import embed_cache as ec
+
+    class _Counting(FakeProvider):
+        def __init__(self):
+            super().__init__(dim=2)
+            self.batches: list[int] = []
+
+        def embed(self, texts):
+            self.batches.append(len(texts))
+            return super().embed(texts)
+
+    p = _Counting()
+    with EmbedCache(tmp_path / "c.sqlite", p) as c:
+        c.embed([f"t{i}" for i in range(95)])
+    assert max(p.batches) <= ec.PROVIDER_CHUNK_SIZE and sum(p.batches) == 95

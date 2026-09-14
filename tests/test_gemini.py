@@ -160,3 +160,30 @@ def test_model_defaults_and_env_override(monkeypatch):
     assert p._model == "gemini-3.5-flash-lite" and p._embed_model == "gemini-embedding-2"
     p = g.GeminiProvider(api_key="AIza-dummy-key-for-test", model="x", embed_model="y")
     assert p._model == "x" and p._embed_model == "y"
+
+
+def test_rate_limit_honors_retry_in_hint(monkeypatch):
+    _install_fake_genai(monkeypatch)
+    from vault_lint.llm.gemini import GeminiProvider
+
+    class _Models:
+        def __init__(self):
+            self.n = 0
+
+        def generate_content(self, **kw):
+            self.n += 1
+            if self.n == 1:
+                raise _BoomError("429 RESOURCE_EXHAUSTED ... Please retry in 31.36s.")
+            class _Resp:
+                text = '{"ok": 1}'
+            return _Resp()
+
+    class _Client:
+        def __init__(self, api_key=None):
+            self.models = _Models()
+
+    monkeypatch.setattr(sys.modules["google.genai"], "Client", _Client)
+    sleeps: list[float] = []
+    provider = GeminiProvider(api_key="x", sleep=sleeps.append)
+    assert provider.generate("p", {}) == {"ok": 1}
+    assert sleeps == [32.36]
